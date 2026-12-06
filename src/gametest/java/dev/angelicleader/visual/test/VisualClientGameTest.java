@@ -101,11 +101,13 @@ public class VisualClientGameTest implements FabricClientGameTest {
 			float[] card = ctx.computeOnClient(mc -> ((ClickGuiScreen) mc.gui.screen()).cardBoundsGui(VisualClient.get().modules().get(FpsHud.class)));
 			int gs = ctx.computeOnClient(mc -> mc.getWindow().getGuiScale());
 			ctx.getInput().setCursorPos(card[4] * gs, card[5] * gs);
-			ctx.getInput().pressMouse(0);
+			ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 			ctx.waitTicks(4);
 			boolean fpsOn = ctx.computeOnClient(mc -> VisualClient.get().modules().get(FpsHud.class).isEnabled());
-			if (!fpsOn) {
-				throw new AssertionError("Clicking the FPS toggle in the ClickGUI did not enable the module");
+			boolean settingsOpened = ctx.computeOnClient(mc -> ((ClickGuiScreen) mc.gui.screen()).isSettingsOpen());
+			if (!fpsOn || settingsOpened) {
+				throw new AssertionError("Left-clicking the FPS toggle (MOUSE_BUTTON_LEFT) must enable FPS without opening settings (fpsOn="
+						+ fpsOn + ", settingsOpened=" + settingsOpened + ")");
 			}
 			ctx.waitTicks(4);
 			ctx.takeScreenshot("visual-04-clickgui-hud");

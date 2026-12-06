@@ -39,7 +39,7 @@ public class Zoom extends Module {
 			return true;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		return mc.gui.screen() == null && key.isBound() && InputConstants.isKeyDown(key.key());
+		return mc != null && mc.gui.screen() == null && key.isBound() && InputConstants.isKeyDown(key.key());
 	}
 
 	private double target() {

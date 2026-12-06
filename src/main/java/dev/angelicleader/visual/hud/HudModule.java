@@ -59,6 +59,14 @@ public abstract class HudModule extends Module {
 		posY.set(screenH <= 0 ? 0 : (double) clamp(y, 0, screenH - getScaledHeight()) / screenH);
 	}
 
+	public float getWidth() {
+		return width;
+	}
+
+	public float getHeight() {
+		return height;
+	}
+
 	public float getScaledWidth() {
 		return width * scale.floatValue();
 	}

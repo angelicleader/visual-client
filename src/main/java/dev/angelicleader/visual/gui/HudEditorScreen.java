@@ -263,27 +263,31 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 		}
 		float mx = (float) event.x() / k();
 		float my = (float) event.y() / k();
-		if (onGridSwitch(mx, my)) {
-			gridMode = !gridMode;
-			return true;
-		}
-		for (Module m : VisualClient.get().modules().getModules()) {
-			if (m instanceof HudModule hud && onLabelButton(hud, mx, my)) {
-				hud.toggle();
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			if (onGridSwitch(mx, my)) {
+				gridMode = !gridMode;
 				return true;
+			}
+			for (Module m : VisualClient.get().modules().getModules()) {
+				if (m instanceof HudModule hud && onLabelButton(hud, mx, my)) {
+					hud.toggle();
+					return true;
+				}
 			}
 		}
 		HudModule hud = elementAt(mx, my);
 		if (hud == null) {
 			return true;
 		}
-		if (event.button() == 1) {
+		if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
 			openSettings(hud);
 			return true;
 		}
-		dragging = hud;
-		offX = mx - hud.getX(vw());
-		offY = my - hud.getY(vh());
+		if (event.button() == InputConstants.MOUSE_BUTTON_LEFT) {
+			dragging = hud;
+			offX = mx - hud.getX(vw());
+			offY = my - hud.getY(vh());
+		}
 		return true;
 	}
 
@@ -305,7 +309,7 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 		float y = my - offY;
 		guideX = null;
 		guideY = null;
-		if (gridMode && !event.hasAltDown()) {
+		if (gridMode && !event.hasAltDown() && !minecraft.hasAltDown()) {
 			float[] sx = snap(x, w, snapTargets(true));
 			x = sx[0];
 			if (sx[1] >= 0) {
@@ -345,7 +349,7 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 	}
 
 	/** Returns {new position, guide line or -1}. Tries the start, centre and end of the widget against each target. */
-	static float[] snap(float pos, float size, float[] targets) {
+	public static float[] snap(float pos, float size, float[] targets) {
 		float best = SNAP + 1;
 		float result = pos;
 		float guide = -1;
@@ -400,5 +404,83 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 	public void onClose() {
 		VisualClient.get().saveConfig();
 		minecraft.gui.setScreen(parent instanceof ClickGuiScreen ? new ClickGuiScreen() : parent);
+	}
+
+	public boolean isGridMode() {
+		return gridMode;
+	}
+
+	public static void setGridMode(boolean grid) {
+		gridMode = grid;
+	}
+
+	public boolean isPopupOpen() {
+		return popup.isOpen();
+	}
+
+	public @Nullable Float guideX() {
+		return guideX;
+	}
+
+	public @Nullable Float guideY() {
+		return guideY;
+	}
+
+	/** Element rectangle {x, y, w, h} in GUI units. */
+	public float[] elementBoundsGui(HudModule hud) {
+		float k = k();
+		return new float[]{hud.getX(vw()) * k, hud.getY(vh()) * k, hud.getScaledWidth() * k, hud.getScaledHeight() * k};
+	}
+
+	/** Label rectangle {x, y, w, h} in GUI units. */
+	public float[] labelBoundsGui(HudModule hud) {
+		float k = k();
+		float y = hud.getY(vh());
+		float w = hud.getScaledWidth();
+		float lw = 16 + Fonts.width(Lang.name(hud), 13, false) + 24;
+		float x = labelX(hud);
+		float ly = labelY(hud);
+		if (ly < 0) {
+			x = Math.min(hud.getX(vw()) + w + 10, vw() - (40 + Fonts.width(Lang.name(hud), 13, false)) - 4);
+			ly = y + hud.getScaledHeight() / 2f - LABEL_H / 2f + 2;
+		}
+		return new float[]{x * k, ly * k, lw * k, LABEL_H * k};
+	}
+
+	/** Centre {x, y} of the element's label "x" / "+" toggle button in GUI units. */
+	public float[] labelButtonCenterGui(HudModule hud) {
+		float k = k();
+		float x = labelX(hud);
+		float y = hud.getY(vh());
+		float ly = labelY(hud);
+		if (ly < 0) {
+			x = Math.min(hud.getX(vw()) + hud.getScaledWidth() + 10, vw() - (40 + Fonts.width(Lang.name(hud), 13, false)) - 4);
+			ly = y + hud.getScaledHeight() / 2f - LABEL_H / 2f + 2;
+		}
+		float nameEnd = x + 16 + Fonts.width(Lang.name(hud), 13, false) + 14;
+		float cx = hud.isEnabled() && x < hud.getX(vw()) + hud.getScaledWidth() ? Math.max(nameEnd, hud.getX(vw()) + hud.getScaledWidth() - 6) : nameEnd;
+		return new float[]{cx * k, (ly + LABEL_H / 2f - 2) * k};
+	}
+
+	/** Grid/Free switch rectangle {x, y, w, h} in GUI units. */
+	public float[] gridSwitchBoundsGui() {
+		float k = k();
+		float gw = Fonts.width(Lang.t("Grid"), 12, false) + 34;
+		float fw = Fonts.width(Lang.t("Free"), 12, false) + 34;
+		return new float[]{24 * k, 26 * k, (gw + fw + 8) * k, 32 * k};
+	}
+
+	/** Settings popup rectangle {x, y, w, h} in GUI units, or null when closed. */
+	public float[] popupBoundsGui() {
+		return popup.boundsGui(ClickGuiScreen.scale());
+	}
+
+	/** Settings popup row rectangle {x, y, w, h} in GUI units, or null when closed/hidden. */
+	public float[] popupRowBoundsGui(String settingName) {
+		return popup.rowBoundsGui(settingName, ClickGuiScreen.scale());
+	}
+
+	public java.util.List<float[]> allPopupRowBoundsGui() {
+		return popup.allRowBoundsGui(ClickGuiScreen.scale());
 	}
 }

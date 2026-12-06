@@ -29,7 +29,7 @@ public class FreeLook extends Module {
 	/** Called once per frame from the camera; starts/stops free look on key changes. */
 	public boolean update() {
 		Minecraft mc = Minecraft.getInstance();
-		boolean held = isEnabled() && mc.player != null && mc.gui.screen() == null && key.isBound() && InputConstants.isKeyDown(key.key());
+		boolean held = isEnabled() && mc != null && mc.player != null && mc.gui.screen() == null && key.isBound() && InputConstants.isKeyDown(key.key());
 		if (held && !active) {
 			yaw = mc.player.getYRot();
 			pitch = mc.player.getXRot();

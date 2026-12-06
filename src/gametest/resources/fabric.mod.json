@@ -5,7 +5,11 @@
 	"name": "Visual Client gametest",
 	"environment": "client",
 	"entrypoints": {
-		"fabric-client-gametest": ["dev.angelicleader.visual.test.VisualClientGameTest", "dev.angelicleader.visual.test.VisualModulesGameTest"]
+		"fabric-client-gametest": [
+			"dev.angelicleader.visual.test.VisualClientGameTest",
+			"dev.angelicleader.visual.test.VisualModulesGameTest",
+			"dev.angelicleader.visual.test.VisualComprehensiveGameTest"
+		]
 	},
 	"depends": {
 		"visualclient": "*",

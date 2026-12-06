@@ -476,6 +476,16 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 		return H;
 	}
 
+	@Override
+	public float viewportW() {
+		return width / scale();
+	}
+
+	@Override
+	public float viewportH() {
+		return height / scale();
+	}
+
 	float winY() {
 		return winY;
 	}
@@ -491,40 +501,42 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 			if (settingsPanel.mouseClicked(mx, my, button)) {
 				return true;
 			}
-			int dock = dockButtonAt(mx, my);
-			if (dock >= 0) {
-				return clickDock(dock);
+			if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+				int dock = dockButtonAt(mx, my);
+				if (dock >= 0) {
+					return clickDock(dock);
+				}
 			}
 			settingsPanel.close();
 			return true;
 		}
 		float iy = rightIconsCenterY();
-		int dockHit = dockButtonAt(mx, my);
-		if (dockHit >= 0) {
-			return clickDock(dockHit);
-		}
-		if (inside(mx, my, searchCX() - 14, iy - 16, 28, 32) || searchAnim.getFloat() > 0.5f
-				&& inside(mx, my, searchFieldX(), iy - 16, SEARCH_W, 32)) {
-			searchFocused = true;
-			return true;
-		}
-		searchFocused = false;
-		float tx = tabsStartX();
-		for (Category c : Category.values()) {
-			float tw = tabWidth(c);
-			if (inside(mx, my, tx - 8, iy - 16, tw + 16, 32)) {
-				openTab(c);
+		if (button == InputConstants.MOUSE_BUTTON_LEFT) {
+			int dockHit = dockButtonAt(mx, my);
+			if (dockHit >= 0) {
+				return clickDock(dockHit);
+			}
+			if (inside(mx, my, searchCX() - 14, iy - 16, 28, 32) || searchAnim.getFloat() > 0.5f
+					&& inside(mx, my, searchFieldX(), iy - 16, SEARCH_W, 32)) {
+				searchFocused = true;
 				return true;
 			}
-			tx += tw + TAB_GAP;
-		}
-		if (inside(mx, my, gearCX() - 14, iy - 14, 28, 28)) {
-			settingsPanel.open(VisualClient.get().modules().get(ClientSettings.class));
-			return true;
-		}
-		int dock = dockButtonAt(mx, my);
-		if (dock >= 0) {
-			return clickDock(dock);
+			searchFocused = false;
+			float tx = tabsStartX();
+			for (Category c : Category.values()) {
+				float tw = tabWidth(c);
+				if (inside(mx, my, tx - 8, iy - 16, tw + 16, 32)) {
+					openTab(c);
+					return true;
+				}
+				tx += tw + TAB_GAP;
+			}
+			if (inside(mx, my, gearCX() - 14, iy - 14, 28, 28)) {
+				settingsPanel.open(VisualClient.get().modules().get(ClientSettings.class));
+				return true;
+			}
+		} else {
+			searchFocused = false;
 		}
 		List<Module> mods = visibleModules();
 		if (my >= bodyY() && my <= bodyY() + bodyH() && !inside(mx, my, dockX(), dockY(), dockW(), DOCK_BTN + DOCK_PAD * 2)) {
@@ -533,16 +545,17 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 				float cy = cardY(i);
 				if (inside(mx, my, cx, cy, colW(), CARD_H)) {
 					Module m = mods.get(i);
-					if (button == 1 || inside(mx, my, dotsCX(cx) - 12, cy, 24, CARD_H)) {
+					if (button == InputConstants.MOUSE_BUTTON_RIGHT
+							|| (button == InputConstants.MOUSE_BUTTON_LEFT && inside(mx, my, dotsCX(cx) - 12, cy, 24, CARD_H))) {
 						settingsPanel.openAt(m, cx, cy, colW(), i % 2 == 0);
-					} else if (button == 0) {
+					} else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
 						m.toggle();
 					}
 					return true;
 				}
 			}
 		}
-		if (button == 0 && inside(mx, my, winX, winY, W, CARDS_TOP - 14)) {
+		if (button == InputConstants.MOUSE_BUTTON_LEFT && inside(mx, my, winX, winY, W, CARDS_TOP - 14)) {
 			draggingWindow = true;
 			dragDX = mx - winX;
 			dragDY = my - winY;
@@ -684,5 +697,126 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 		float s = scale();
 		// x, y, w, h of the card and the toggle centre, all in GUI units (screen space, ignoring the open animation)
 		return new float[]{cardX(i) * s, cardY(i) * s, colW() * s, CARD_H * s, (toggleX(cardX(i)) + TOGGLE_W / 2f) * s, (cardY(i) + CARD_H / 2f) * s};
+	}
+
+	/** Centre {x, y} of a module card's "..." settings button in GUI units, or null when not visible. */
+	public float[] cardDotsCenterGui(Module m) {
+		List<Module> mods = visibleModules();
+		int i = mods.indexOf(m);
+		if (i < 0) {
+			return null;
+		}
+		float s = scale();
+		return new float[]{dotsCX(cardX(i)) * s, (cardY(i) + CARD_H / 2f) * s};
+	}
+
+	/** Window rectangle {x, y, w, h} in GUI units. */
+	public float[] windowBoundsGui() {
+		float s = scale();
+		return new float[]{winX * s, winY * s, W * s, H * s};
+	}
+
+	/** Header bar rectangle {x, y, w, h} in GUI units. */
+	public float[] headerBoundsGui() {
+		float s = scale();
+		return new float[]{winX * s, winY * s, W * s, (CARDS_TOP - 14) * s};
+	}
+
+	/** Card body viewport rectangle {x, y, w, h} in GUI units. */
+	public float[] bodyBoundsGui() {
+		float s = scale();
+		return new float[]{winX * s, bodyY() * s, W * s, bodyH() * s};
+	}
+
+	/** Dock rectangle {x, y, w, h} in GUI units. */
+	public float[] dockBoundsGui() {
+		float s = scale();
+		return new float[]{dockX() * s, dockY() * s, dockW() * s, (DOCK_BTN + DOCK_PAD * 2) * s};
+	}
+
+	/** Dock button rectangle {x, y, w, h} in GUI units for index 0..3. */
+	public float[] dockButtonBoundsGui(int index) {
+		float s = scale();
+		return new float[]{dockButtonX(index) * s, (dockY() + DOCK_PAD) * s, DOCK_BTN * s, DOCK_BTN * s};
+	}
+
+	/** Category tab rectangle {x, y, w, h} in GUI units. */
+	public float[] tabBoundsGui(Category target) {
+		float s = scale();
+		float tx = tabsStartX();
+		float hy = winY + HEADER_CY;
+		for (Category c : Category.values()) {
+			float tw = tabWidth(c);
+			if (c == target) {
+				return new float[]{tx * s, (hy - 16) * s, tw * s, 32 * s};
+			}
+			tx += tw + TAB_GAP;
+		}
+		return null;
+	}
+
+	/** Header right-side controls {x, y, w, h} in GUI units: search, gear, avatar. */
+	public float[] searchIconBoundsGui() {
+		float s = scale();
+		float iy = rightIconsCenterY();
+		return new float[]{(searchCX() - 14) * s, (iy - 14) * s, 28 * s, 28 * s};
+	}
+
+	public float[] gearIconBoundsGui() {
+		float s = scale();
+		float iy = rightIconsCenterY();
+		return new float[]{(gearCX() - 14) * s, (iy - 14) * s, 28 * s, 28 * s};
+	}
+
+	public float[] avatarBoundsGui() {
+		float s = scale();
+		float iy = rightIconsCenterY();
+		return new float[]{avatarX() * s, (iy - 19.5f) * s, 39 * s, 39 * s};
+	}
+
+	public Category currentTab() {
+		return tab;
+	}
+
+	public String searchText() {
+		return search;
+	}
+
+	public List<Module> shownModules() {
+		return visibleModules();
+	}
+
+	public boolean isSettingsOpen() {
+		return settingsPanel.isOpen();
+	}
+
+	public Module settingsModule() {
+		return settingsPanel.currentModule();
+	}
+
+	public float[] settingsPopupBoundsGui() {
+		return settingsPanel.boundsGui(scale());
+	}
+
+	public float[] settingRowBoundsGui(String settingName) {
+		return settingsPanel.rowBoundsGui(settingName, scale());
+	}
+
+	public List<float[]> allSettingRowBoundsGui() {
+		return settingsPanel.allRowBoundsGui(scale());
+	}
+
+	public float[] settingsCloseButtonCenterGui() {
+		return settingsPanel.closeButtonCenterGui(scale());
+	}
+
+	public float[] accentPresetCenterGui(int index) {
+		return settingsPanel.accentPresetCenterGui(index, scale());
+	}
+
+	/** Resets saved window coordinates so init() recentres the window (used by layout tests). */
+	public static void resetWindowPosition() {
+		winX = Float.NaN;
+		winY = Float.NaN;
 	}
 }
