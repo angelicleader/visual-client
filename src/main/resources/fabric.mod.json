@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "visualclient",
+	"version": "${version}",
+	"name": "Visual Client",
+	"description": "Visual-only Fabric client: ClickGUI (Right Shift), draggable HUD (Target HUD, Potions, Hotkeys, ArrayList, Notifications...), custom rounded-UI shaders that run on Vulkan and OpenGL. No combat features.",
+	"authors": ["angelicleader"],
+	"contact": {
+		"sources": "https://github.com/angelicleader/visual-client"
+	},
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.angelicleader.visual.VisualClient"]
+	},
+	"mixins": ["visualclient.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

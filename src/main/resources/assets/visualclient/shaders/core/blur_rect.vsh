@@ -1,0 +1,38 @@
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+// Visual Client: rounded rectangle filled with the blurred frame (HUD backdrop blur).
+// Self-contained like vanilla gui.vsh so it compiles the same way on Vulkan and OpenGL (ShaderC -> SPIR-V).
+layout(std140) uniform DynamicTransforms {
+    mat4 ModelViewMat;
+    mat4 TextureMat;
+    vec4 ColorModulator;
+    vec3 ModelOffset;
+};
+layout(std140) uniform Projection {
+    mat4 ProjMat;
+};
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec4 Color;
+layout(location = 2) in vec2 UV0;       // fragment position relative to the rect centre (GUI units)
+layout(location = 3) in ivec2 UV1;      // x: softness * 16, y: outline thickness * 16 (0 = filled)
+layout(location = 4) in vec2 UV3;       // half size of the rect (GUI units)
+layout(location = 5) in float LineWidth; // corner radius (GUI units)
+
+layout(location = 0) out vec4 vertexColor;
+layout(location = 1) out vec2 localPos;
+layout(location = 2) flat out vec2 halfSize;
+layout(location = 3) flat out vec3 params;
+layout(location = 4) out vec2 screenUv;
+
+void main() {
+    vec4 clip = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    gl_Position = clip;
+    // same convention as the vanilla screenquad blit: texture uv = ndc * 0.5 + 0.5 on every backend
+    screenUv = clip.xy / clip.w * 0.5 + 0.5;
+    vertexColor = Color;
+    localPos = UV0;
+    halfSize = UV3;
+    params = vec3(LineWidth, float(UV1.x) / 16.0, float(UV1.y) / 16.0);
+}

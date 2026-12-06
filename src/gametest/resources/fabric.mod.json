@@ -1,0 +1,14 @@
+{
+	"schemaVersion": 1,
+	"id": "visualclient-gametest",
+	"version": "1.0.0",
+	"name": "Visual Client gametest",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["dev.angelicleader.visual.test.VisualClientGameTest", "dev.angelicleader.visual.test.VisualModulesGameTest"]
+	},
+	"depends": {
+		"visualclient": "*",
+		"fabric-client-gametest-api-v1": "*"
+	}
+}
