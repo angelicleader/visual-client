@@ -24,8 +24,6 @@ public class Zoom extends Module {
 
 	public Zoom() {
 		super("Zoom", "Hold the key to zoom in, scroll to adjust", Category.VISUALS);
-		setDescriptionRu("Зажмите клавишу для приближения, колесо меняет зум");
-		setNameRu("Зум");
 	}
 
 	/** Lets tests (or other code) hold the zoom without a physical key. */

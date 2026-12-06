@@ -116,8 +116,6 @@ final class SettingsPanel {
 		List<Row> out = new ArrayList<>();
 		if (module instanceof ClientSettings cs) {
 			// sections as in the reference; the blur checkboxes share one caption
-			addRow(out, cs.language);
-			sep(out);
 			addRow(out, cs.uiScale);
 			sep(out);
 			addRow(out, cs.accent);
@@ -368,7 +366,7 @@ final class SettingsPanel {
 
 	private static String formatNumber(NumberSetting n) {
 		String v = n.format();
-		return Lang.russian() ? v.replace('.', ',') : v;
+		return v;
 	}
 
 	private Row rowAt(float mx, float my, float[] rowYOut) {

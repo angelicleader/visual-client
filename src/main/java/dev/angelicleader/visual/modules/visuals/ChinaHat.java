@@ -29,8 +29,6 @@ public class ChinaHat extends Module {
 
 	public ChinaHat() {
 		super("China Hat", "Gradient cone above your head", Category.VISUALS);
-		setDescriptionRu("Градиентная «китайская шляпа» над головой");
-		setNameRu("Китайская шляпа");
 	}
 
 	public void submit(SubmitNodeCollector collector, CameraRenderState camera) {

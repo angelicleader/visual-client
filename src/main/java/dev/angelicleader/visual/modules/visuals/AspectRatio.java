@@ -12,8 +12,6 @@ public class AspectRatio extends Module {
 
 	public AspectRatio() {
 		super("Aspect Ratio", "Stretches the world view to another ratio", Category.VISUALS);
-		setDescriptionRu("Растягивает картинку мира под другое соотношение сторон");
-		setNameRu("Соотношение сторон");
 	}
 
 	public float ratio() {

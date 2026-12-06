@@ -27,8 +27,6 @@ public class NotificationsHud extends HudModule {
 
 	public NotificationsHud() {
 		super("Notifications", "Toasts for module toggles and events", 0.5f, 88 / 1080f);
-		setDescriptionRu("Уведомления сверху по центру");
-		setNameRu("Уведомления");
 		setEnabled(true);
 	}
 
@@ -66,7 +64,7 @@ public class NotificationsHud extends HudModule {
 		long now = nm.now();
 		if (list.isEmpty() && preview) {
 			Notification n = new Notification(dev.angelicleader.visual.gui.Lang.t("Notifications"),
-					dev.angelicleader.visual.gui.Lang.russian() ? "Пример уведомления" : "Sample toast", Notification.Type.SUCCESS, now - 500, 2800);
+					"Sample toast", Notification.Type.SUCCESS, now - 500, 2800);
 			width = widthOf(n);
 			height = H;
 			drawOne(g, n, 0, 1, width);

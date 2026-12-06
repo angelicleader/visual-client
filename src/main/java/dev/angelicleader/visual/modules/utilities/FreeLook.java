@@ -24,8 +24,6 @@ public class FreeLook extends Module {
 
 	public FreeLook() {
 		super("Free Look", "Hold the key to look around without turning", Category.UTILITIES);
-		setDescriptionRu("Зажмите клавишу, чтобы осмотреться, не поворачивая персонажа");
-		setNameRu("Свободный обзор");
 	}
 
 	/** Called once per frame from the camera; starts/stops free look on key changes. */

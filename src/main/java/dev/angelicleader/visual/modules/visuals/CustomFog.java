@@ -20,8 +20,6 @@ public class CustomFog extends Module {
 
 	public CustomFog() {
 		super("Custom Fog", "Fog distance and colour, or no fog", Category.VISUALS);
-		setDescriptionRu("Дальность и цвет тумана или без тумана");
-		setNameRu("Свой туман");
 	}
 
 	public void apply(FogData fog) {

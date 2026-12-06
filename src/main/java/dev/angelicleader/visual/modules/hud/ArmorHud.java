@@ -18,8 +18,6 @@ public class ArmorHud extends HudModule {
 
 	public ArmorHud() {
 		super("Armor HUD", "Your armour and its durability", 1368 / 1920f, 1022 / 1080f);
-		setDescriptionRu("Ваша броня и её прочность");
-		setNameRu("Броня");
 		setEnabled(true);
 	}
 

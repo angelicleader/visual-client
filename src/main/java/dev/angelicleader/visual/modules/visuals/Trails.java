@@ -32,8 +32,6 @@ public class Trails extends Module {
 
 	public Trails() {
 		super("Trails", "Fading ribbon behind you", Category.VISUALS);
-		setDescriptionRu("Плавно исчезающий след за игроком");
-		setNameRu("Следы");
 	}
 
 	@Override

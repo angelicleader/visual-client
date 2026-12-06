@@ -22,8 +22,6 @@ public class RenderTweaks extends Module {
 
 	public RenderTweaks() {
 		super("Render Tweaks", "Hide or tone down overlays, hurt cam and fire", Category.VISUALS);
-		setDescriptionRu("Убирает оверлеи, тряску при уроне и огонь на экране");
-		setNameRu("Твики рендера");
 	}
 
 	public double hurtCamScale() {

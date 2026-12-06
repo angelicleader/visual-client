@@ -10,8 +10,6 @@ public class Optimization extends Module {
 
 	public Optimization() {
 		super("Optimization", "Lower FPS while the window is unfocused", Category.UTILITIES);
-		setDescriptionRu("Снижает FPS, когда окно игры не активно");
-		setNameRu("Оптимизация");
 	}
 
 	public int limit(int vanilla, boolean focused) {

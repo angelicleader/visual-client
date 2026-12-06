@@ -30,8 +30,6 @@ public class Watermark extends HudModule {
 
 	public Watermark() {
 		super("Watermark", "Nickname, ping and FPS", 0.5f, 17 / 1080f);
-		setDescriptionRu("Ник, пинг и FPS");
-		setNameRu("Ватермарка");
 		setEnabled(true);
 	}
 

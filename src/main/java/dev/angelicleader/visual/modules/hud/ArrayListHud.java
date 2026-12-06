@@ -24,8 +24,6 @@ public class ArrayListHud extends HudModule {
 
 	public ArrayListHud() {
 		super("ArrayList", "List of enabled modules", 1 - 16 / 1920f, 16 / 1080f);
-		setDescriptionRu("Список включённых модулей");
-		setNameRu("Список модулей");
 	}
 
 	@Override

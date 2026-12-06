@@ -17,8 +17,6 @@ public class CustomHand extends Module {
 
 	public CustomHand() {
 		super("Custom Hand", "Hand position and size in first person", Category.VISUALS);
-		setDescriptionRu("Положение и размер руки от первого лица");
-		setNameRu("Своя рука");
 	}
 
 	public void apply(PoseStack poseStack, InteractionHand hand) {

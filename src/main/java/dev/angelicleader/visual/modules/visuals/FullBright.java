@@ -11,8 +11,6 @@ public class FullBright extends Module {
 
 	public FullBright() {
 		super("Full Bright", "Makes the world bright regardless of light level", Category.VISUALS);
-		setDescriptionRu("Делает мир светлым независимо от освещения");
-		setNameRu("Полная яркость");
 	}
 
 	public void apply(LightmapRenderState state) {

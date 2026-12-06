@@ -20,8 +20,6 @@ import java.util.List;
 public class CooldownsHud extends HudModule {
 	public CooldownsHud() {
 		super("Cooldowns HUD", "Your item cooldowns", 1564 / 1920f, 622 / 1080f);
-		setDescriptionRu("Перезарядка ваших предметов");
-		setNameRu("Перезарядка");
 		setEnabled(true);
 	}
 

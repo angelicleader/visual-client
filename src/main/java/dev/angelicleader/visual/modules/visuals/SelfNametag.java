@@ -7,7 +7,5 @@ import dev.angelicleader.visual.module.Module;
 public class SelfNametag extends Module {
 	public SelfNametag() {
 		super("Self Nametag", "Shows your own nametag in third person", Category.VISUALS);
-		setDescriptionRu("Показывает ваш ник над головой от третьего лица");
-		setNameRu("Свой ник");
 	}
 }

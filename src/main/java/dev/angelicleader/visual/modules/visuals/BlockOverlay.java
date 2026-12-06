@@ -25,8 +25,6 @@ public class BlockOverlay extends Module {
 
 	public BlockOverlay() {
 		super("Block Overlay", "Coloured outline and fill of the block you look at", Category.VISUALS);
-		setDescriptionRu("Цветная обводка и заливка блока под прицелом");
-		setNameRu("Обводка блока");
 	}
 
 	/** {@code poseStack} is already translated to the block position (camera relative). */

@@ -4,7 +4,6 @@ import dev.angelicleader.visual.module.Category;
 import dev.angelicleader.visual.module.Module;
 import dev.angelicleader.visual.setting.BoolSetting;
 import dev.angelicleader.visual.setting.ColorSetting;
-import dev.angelicleader.visual.setting.ModeSetting;
 import dev.angelicleader.visual.setting.NumberSetting;
 
 /** Global look and behaviour (the gear button of the ClickGUI). Always on. */
@@ -16,7 +15,6 @@ public class ClientSettings extends Module {
 			0xFFF0626E, 0xFFF2E46B, 0xFF6EE07A, 0xFF5EC4E6, 0xFF8E6CF0, 0xFF6549DB, 0xFFE07AE8
 	};
 
-	public final ModeSetting language = add(new ModeSetting("Language", "Русский", "Русский", "English"));
 	public final NumberSetting uiScale = add(new NumberSetting("UI Scale", 1.2, 0.8, 1.6, 0.1));
 	public final ColorSetting accent = add(new ColorSetting("Accent Color", 0xFF6549DB));
 	public final ColorSetting clientColor = add(new ColorSetting("Client Color", 0xFFFFE135));
@@ -28,8 +26,6 @@ public class ClientSettings extends Module {
 
 	public ClientSettings() {
 		super("Client", "Accent colour, UI scale, blur and graphics backend", Category.UTILITIES);
-		setDescriptionRu("Цвет акцента, масштаб, размытие и графический API");
-		setNameRu("Клиент");
 		setEnabled(true);
 	}
 

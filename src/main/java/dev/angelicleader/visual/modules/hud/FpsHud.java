@@ -11,8 +11,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public class FpsHud extends HudModule {
 	public FpsHud() {
 		super("FPS", "Frames per second", 16 / 1920f, 925 / 1080f);
-		setDescriptionRu("Кадры в секунду");
-		setNameRu("FPS");
 	}
 
 	@Override

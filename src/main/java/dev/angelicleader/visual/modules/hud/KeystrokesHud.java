@@ -37,8 +37,6 @@ public class KeystrokesHud extends HudModule {
 
 	public KeystrokesHud() {
 		super("Keystrokes", "W A S D, mouse buttons and space", 290 / 1920f, 315 / 1080f);
-		setDescriptionRu("W A S D, кнопки мыши и пробел");
-		setNameRu("Клавиши");
 	}
 
 	private float pressed(String id, boolean down) {

@@ -18,9 +18,7 @@ public class HandAnimations extends Module {
 	public final NumberSetting inertia = add(new NumberSetting("Hand Inertia", 100, 0, 300, 10, "%"));
 
 	public HandAnimations() {
-		super("Hand Animations", "Swing style and speed, hand bob and inertia", Category.VISUALS);
-		setDescriptionRu("Стиль и скорость взмаха, покачивание и инерция руки");
-		setNameRu("Анимации руки");
+		super("Animations", "Swing style and speed, hand bob and inertia", Category.VISUALS);
 	}
 
 	/** Swing duration of your own player in ticks after the speed multiplier (min 1). */

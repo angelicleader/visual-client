@@ -29,8 +29,6 @@ public class PotionHud extends HudModule {
 
 	public PotionHud() {
 		super("Potions", "Active effects with timers", 43 / 1920f, 230 / 1080f);
-		setDescriptionRu("Активные эффекты с таймерами");
-		setNameRu("Эффекты");
 		setEnabled(true);
 	}
 

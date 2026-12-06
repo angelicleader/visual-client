@@ -3,6 +3,7 @@
 	"package": "dev.angelicleader.visual.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"FontTextureMixin",
 		"GuiRendererMixin",
 		"ItemCooldownsMixin",
 		"OptionsMixin",

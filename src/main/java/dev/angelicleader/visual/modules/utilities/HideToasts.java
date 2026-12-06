@@ -18,8 +18,6 @@ public class HideToasts extends Module {
 
 	public HideToasts() {
 		super("Hide Toasts", "Hides advancement, recipe and tutorial pop-ups", Category.UTILITIES);
-		setDescriptionRu("Скрывает всплывающие уведомления достижений, рецептов и подсказок");
-		setNameRu("Скрыть тосты");
 	}
 
 	public boolean hides(Toast toast) {

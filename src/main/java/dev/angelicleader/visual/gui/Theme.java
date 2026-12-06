@@ -18,8 +18,8 @@ public final class Theme {
 	public static final int CARD_ON = 0x0AFFFFFF;     // #1A1920 over #111117 (spec pipette)
 	public static final int SEPARATOR = 0x12FFFFFF;
 	// HUD cards: dark tint over the blurred frame (alpha measured over grass / sky), more opaque without blur
-	public static final int HUD = 0xD21C1D23;     // ~0.82 over the blur: #3C4048 over bright sky (HJYBXHCfhNc 02:45)
-	public static final int HUD_SOLID = 0xF01C1D23;
+	public static final int HUD = 0xE6121118;     // dark like the ClickGUI window (#111117 - #1A1920) even over bright sky
+	public static final int HUD_SOLID = 0xF5121118;
 	public static final int HUD_SUB = 0xD21C1D23;
 	public static final int BG = 0xFF10111A;
 	public static final int BG_2 = 0xFF161722;

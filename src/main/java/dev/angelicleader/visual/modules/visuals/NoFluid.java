@@ -16,8 +16,6 @@ public class NoFluid extends Module {
 
 	public NoFluid() {
 		super("No Fluid", "Clear view in water and lava", Category.VISUALS);
-		setDescriptionRu("Чистый обзор в воде и лаве");
-		setNameRu("Без жидкости");
 	}
 
 	public boolean affects(FogType type) {

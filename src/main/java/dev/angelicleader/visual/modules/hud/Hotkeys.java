@@ -21,8 +21,6 @@ public class Hotkeys extends HudModule {
 
 	public Hotkeys() {
 		super("Hotkeys", "Enabled modules with a key bind", DEFAULT_X, DEFAULT_Y);
-		setDescriptionRu("Включённые модули с клавишами");
-		setNameRu("Горячие клавиши");
 		setEnabled(true);
 	}
 
@@ -57,7 +55,7 @@ public class Hotkeys extends HudModule {
 		}
 		if (rows.isEmpty() && preview) {
 			rows.add(new ListCard.Row(0, null, "HUD", "V", false));
-			rows.add(new ListCard.Row(0, null, Lang.russian() ? "Прицел" : "Crosshair", "X", true));
+			rows.add(new ListCard.Row(0, null, "Crosshair", "X", true));
 		}
 		String title = Lang.t("Hotkeys");
 		width = ListCard.width(title, rows, 116);

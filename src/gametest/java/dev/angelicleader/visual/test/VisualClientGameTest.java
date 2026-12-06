@@ -33,10 +33,10 @@ public class VisualClientGameTest implements FabricClientGameTest {
 		ctx.getInput().resizeWindow(1920, 1080);
 		String backend = ctx.computeOnClient(mc -> VisualClient.backendName());
 		System.out.println("[VisualTest] render backend = " + backend);
-		// the game in Russian too, so effect / mob names match the client's default language
+		// the game in English, like the client interface
 		java.util.concurrent.CompletableFuture<Void> reload = ctx.computeOnClient(mc -> {
-			mc.options.languageCode = "ru_ru";
-			mc.getLanguageManager().setSelected("ru_ru");
+			mc.options.languageCode = "en_us";
+			mc.getLanguageManager().setSelected("en_us");
 			return mc.reloadResourcePacks();
 		});
 		ctx.waitFor(mc -> reload.isDone(), 2400);
@@ -142,13 +142,11 @@ public class VisualClientGameTest implements FabricClientGameTest {
 			ctx.waitTicks(6);
 			ctx.takeScreenshot("visual-08-notification-arraylist");
 
-			// the whole interface follows the language setting: English run of the ClickGUI
-			ctx.runOnClient(mc -> VisualClient.get().modules().get(ClientSettings.class).language.set("English"));
+			// ClickGUI again after the HUD editor (English interface)
 			ctx.setScreen(ClickGuiScreen::new);
 			ctx.waitTicks(10);
 			ctx.takeScreenshot("visual-09-clickgui-english");
 			ctx.setScreen(() -> null);
-			ctx.runOnClient(mc -> VisualClient.get().modules().get(ClientSettings.class).language.set("Русский"));
 
 			int hudCount = ctx.computeOnClient(mc -> {
 				int n = 0;

@@ -21,8 +21,6 @@ public class ChatHelper extends Module {
 
 	public ChatHelper() {
 		super("Chat Helper", "Chat timestamps and a longer history", Category.UTILITIES);
-		setDescriptionRu("Время сообщений в чате и длинная история");
-		setNameRu("Помощник чата");
 	}
 
 	public static String stamp(LocalTime time, boolean seconds) {

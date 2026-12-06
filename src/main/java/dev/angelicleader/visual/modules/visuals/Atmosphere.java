@@ -19,8 +19,6 @@ public class Atmosphere extends Module {
 
 	public Atmosphere() {
 		super("Atmosphere", "Client-side time of day and weather", Category.VISUALS);
-		setDescriptionRu("Время суток и погода только на вашей стороне");
-		setNameRu("Атмосфера");
 	}
 
 	@Override

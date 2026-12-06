@@ -10,39 +10,32 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
-/** v0.2: one interface language (module / tab names), compact HUD timers. */
+/** v0.2: English interface (module / tab names), compact HUD timers. */
 class V02Test {
 	static final class Named extends Module {
-		Named(String name, String ru) {
+		Named(String name) {
 			super(name, "test module", Category.VISUALS);
-			setNameRu(ru);
 		}
 	}
 
 	@Test
-	void russianIsTheDefaultLanguageForNamesAndTabs() {
-		Module m = new Named("Fullbright", "Яркость");
-		// without a running client the language defaults to Russian
-		assertEquals("Яркость", Lang.name(m));
-		assertEquals("Визуалы", Lang.tab(Category.VISUALS));
-		assertEquals("Утилиты", Lang.tab(Category.UTILITIES));
-		assertEquals("Размытие элементов", Lang.t("HUD Blur"));
-		assertEquals("Настройки: Яркость", Lang.settingsTitle(m));
+	void interfaceIsEnglish() {
+		Module m = new Named("Full Bright");
+		assertEquals("Full Bright", Lang.name(m));
+		assertEquals("Visuals", Lang.tab(Category.VISUALS));
+		assertEquals("HUD", Lang.tab(Category.HUD));
+		assertEquals("Utilities", Lang.tab(Category.UTILITIES));
+		assertEquals("HUD Blur", Lang.t("HUD Blur"));
+		assertEquals("Full Bright Settings", Lang.settingsTitle(m));
 	}
 
 	@Test
-	void modulesWithoutRussianNameKeepTheirName() {
-		Module m = new Named("FPS", null);
-		assertEquals("FPS", Lang.name(m));
-	}
-
-	@Test
-	void searchFindsModulesByRussianName() {
+	void searchFindsModulesByName() {
 		ModuleManager mm = new ModuleManager();
-		Module m = mm.register(new Named("Fullbright", "Яркость"));
-		mm.register(new Named("Zoom", "Зум"));
-		assertEquals(1, mm.search("ярк").size());
-		assertSame(m, mm.search("ярк").getFirst());
+		Module m = mm.register(new Named("Full Bright"));
+		mm.register(new Named("Zoom"));
+		assertEquals(1, mm.search("bright").size());
+		assertSame(m, mm.search("bright").getFirst());
 	}
 
 	@Test

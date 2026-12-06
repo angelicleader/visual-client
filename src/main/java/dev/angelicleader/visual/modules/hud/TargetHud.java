@@ -46,8 +46,6 @@ public class TargetHud extends HudModule {
 
 	public TargetHud() {
 		super("Target HUD", "Shows the entity you look at or last hit", 396 / 1920f, 659 / 1080f);
-		setDescriptionRu("Цель под прицелом или последняя, по кому вы ударили");
-		setNameRu("Таргет HUD");
 		setEnabled(true);
 	}
 
@@ -164,12 +162,12 @@ public class TargetHud extends HudModule {
 				}
 			}
 			if (!stacks.isEmpty()) {
-				float icon = 22;
-				float pitch = 32;
+				float icon = 30;
+				float pitch = 38;
 				float pw = Math.max(W * 0.6f, (stacks.size() - 1) * pitch + icon + 30);
 				float px = (W - pw) / 2f;
 				float py = H + 6;
-				float ph = 43;
+				float ph = 48;
 				HudStyle.card(g, px, py, pw, ph, 10, a);
 				float ix = px + (pw - ((stacks.size() - 1) * pitch + icon)) / 2f;
 				for (ItemStack st : stacks) {

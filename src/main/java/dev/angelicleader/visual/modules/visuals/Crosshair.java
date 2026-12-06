@@ -21,8 +21,6 @@ public class Crosshair extends Module {
 
 	public Crosshair() {
 		super("Crosshair", "Rounded custom crosshair", Category.VISUALS);
-		setDescriptionRu("Скруглённый настраиваемый прицел");
-		setNameRu("Прицел");
 	}
 
 	public void draw(GuiGraphicsExtractor g) {

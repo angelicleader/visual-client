@@ -20,8 +20,6 @@ public class HitColor extends Module {
 
 	public HitColor() {
 		super("Hit Color", "Colour of the hurt tint on entities", Category.VISUALS);
-		setDescriptionRu("Цвет подсветки сущностей при ударе");
-		setNameRu("Цвет удара");
 	}
 
 	public int wanted() {

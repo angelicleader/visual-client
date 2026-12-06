@@ -18,8 +18,6 @@ public class Coordinates extends HudModule {
 
 	public Coordinates() {
 		super("Coordinates", "Your position", 16 / 1920f, 1000 / 1080f);
-		setDescriptionRu("Ваши координаты");
-		setNameRu("Координаты");
 		setEnabled(true);
 	}
 
@@ -36,21 +34,12 @@ public class Coordinates extends HudModule {
 		String other = null;
 		if (otherDim.isEnabled() && mc.level != null) {
 			if (mc.level.dimension() == Level.NETHER) {
-				other = String.format(Locale.ROOT, (dev.angelicleader.visual.gui.Lang.russian() ? "Верхний мир" : "Overworld") + " %.0f, %.0f", x * 8, z * 8);
+				other = String.format(Locale.ROOT, "Overworld %.0f, %.0f", x * 8, z * 8);
 			} else if (mc.level.dimension() == Level.OVERWORLD) {
-				other = String.format(Locale.ROOT, (dev.angelicleader.visual.gui.Lang.russian() ? "Незер" : "Nether") + " %.0f, %.0f", x / 8, z / 8);
+				other = String.format(Locale.ROOT, "Nether %.0f, %.0f", x / 8, z / 8);
 			}
 		}
 		String facing = mc.player.getDirection().getName();
-		if (dev.angelicleader.visual.gui.Lang.russian()) {
-			facing = switch (facing) {
-				case "north" -> "Север";
-				case "south" -> "Юг";
-				case "west" -> "Запад";
-				case "east" -> "Восток";
-				default -> facing;
-			};
-		}
 		facing = facing.substring(0, 1).toUpperCase(Locale.ROOT) + facing.substring(1);
 		float size = 13;
 		float label = Fonts.width("XYZ", size, true);
