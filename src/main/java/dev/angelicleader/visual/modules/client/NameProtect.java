@@ -11,6 +11,7 @@ public class NameProtect extends Module {
 	public NameProtect() {
 		super("Name Protect", "Hides your nickname in the client HUD", Category.UTILITIES);
 		setDescriptionRu("Скрывает ваш ник в HUD клиента");
+		setNameRu("Скрытие ника");
 	}
 
 	public String apply(String name) {

@@ -10,8 +10,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public class FpsHud extends HudModule {
 	public FpsHud() {
-		super("FPS", "Frames per second", 16 / 1920f, 960 / 1080f);
+		super("FPS", "Frames per second", 16 / 1920f, 925 / 1080f);
 		setDescriptionRu("Кадры в секунду");
+		setNameRu("FPS");
 	}
 
 	@Override
@@ -22,9 +23,7 @@ public class FpsHud extends HudModule {
 		// width reserved for 3 digits so it does not jitter every frame
 		width = 12 + lw + 8 + Math.max(Fonts.width("000", size, false), Fonts.width(fps, size, false)) + 12;
 		height = 30;
-		Render2D.shadow(g, 0, 4, width, height, 8, 14, Theme.SHADOW);
-		Render2D.rect(g, 0, 0, width, height, 8, Theme.hudPanel());
-		Render2D.outline(g, 0, 0, width, height, 8, 1, Theme.BORDER_HUD);
+		dev.angelicleader.visual.hud.HudStyle.card(g, 0, 0, width, height, 7);
 		Fonts.draw(g, "FPS", 12, 9, size, Theme.accent2(), true);
 		Fonts.draw(g, fps, 12 + lw + 8, 9, size, Theme.TEXT, false);
 	}

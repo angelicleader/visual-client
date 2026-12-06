@@ -82,6 +82,76 @@ public final class Icons {
 		Render2D.rect(g, cx - 7.5f, cy + 1, 15.5f, 4.2f, 2.1f, c);
 	}
 
+	/** Calendar (events schedule). */
+	public static void calendar(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		Render2D.outline(g, cx - 7, cy - 6, 14, 13, 2.5f, 1.5f, c);
+		line(g, cx - 6.5f, cy - 2, cx + 6.5f, cy - 2, 1.4f, c);
+		line(g, cx - 3.5f, cy - 8, cx - 3.5f, cy - 5, 1.5f, c);
+		line(g, cx + 3.5f, cy - 8, cx + 3.5f, cy - 5, 1.5f, c);
+	}
+
+	/** Hexagon with a ring (configs / settings, last dock button). */
+	public static void hexGear(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		float[][] pts = new float[7][];
+		for (int i = 0; i <= 6; i++) {
+			double a = Math.PI / 3 * i - Math.PI / 2;
+			pts[i] = new float[]{(float) Math.cos(a) * 7.5f, (float) Math.sin(a) * 7.5f};
+		}
+		polyline(g, cx, cy, 1, pts, 1.5f, c);
+		Render2D.outline(g, cx - 2.8f, cy - 2.8f, 5.6f, 5.6f, 2.8f, 1.5f, c);
+	}
+
+	/** Bell (notification icon). */
+	public static void bell(GuiGraphicsExtractor g, float cx, float cy, float s, int c) {
+		Render2D.rect(g, cx - 5 * s, cy - 6 * s, 10 * s, 10 * s, 5 * s, c);
+		Render2D.rect(g, cx - 7 * s, cy + 1.5f * s, 14 * s, 3 * s, 1.5f * s, c);
+		Render2D.circle(g, cx, cy + 6.5f * s, 1.8f * s, c);
+	}
+
+	/** Person in a circle (Target HUD label). */
+	public static void person(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		Render2D.outline(g, cx - 6, cy - 6, 12, 12, 6, 1.3f, c);
+		Render2D.circle(g, cx, cy - 1.5f, 2, c);
+		Render2D.rect(g, cx - 3.5f, cy + 1.8f, 7, 2.6f, 1.3f, c);
+	}
+
+	/** Stopwatch (Cooldowns). */
+	public static void stopwatch(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		Render2D.outline(g, cx - 6, cy - 5, 12, 12, 6, 1.5f, c);
+		line(g, cx, cy + 1, cx, cy - 2, 1.4f, c);
+		line(g, cx - 2, cy - 7.5f, cx + 2, cy - 7.5f, 1.4f, c);
+	}
+
+	/** Flask (Potions). */
+	public static void flask(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		Render2D.outline(g, cx - 5.5f, cy - 2, 11, 10, 5, 1.5f, c);
+		line(g, cx - 1.8f, cy - 7, cx - 1.8f, cy - 2.5f, 1.4f, c);
+		line(g, cx + 1.8f, cy - 7, cx + 1.8f, cy - 2.5f, 1.4f, c);
+	}
+
+	/** Command key (Keystrokes). */
+	public static void command(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		for (int i = 0; i < 4; i++) {
+			float sx = (i % 2 == 0) ? -1 : 1;
+			float sy = (i / 2 == 0) ? -1 : 1;
+			Render2D.outline(g, cx + sx * 4.2f - 2.2f, cy + sy * 4.2f - 2.2f, 4.4f, 4.4f, 2.2f, 1.2f, c);
+		}
+		Render2D.outline(g, cx - 2.2f, cy - 2.2f, 4.4f, 4.4f, 0.5f, 1.2f, c);
+	}
+
+	/** Small plus in a circle (enable a hidden HUD element in the editor). */
+	public static void plus(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		line(g, cx - 4, cy, cx + 4, cy, 1.6f, c);
+		line(g, cx, cy - 4, cx, cy + 4, 1.6f, c);
+	}
+
+	/** Grid (HUD editor segmented control). */
+	public static void grid(GuiGraphicsExtractor g, float cx, float cy, int c) {
+		Render2D.outline(g, cx - 5.5f, cy - 5.5f, 11, 11, 2, 1.3f, c);
+		line(g, cx - 1.5f, cy - 5, cx - 1.5f, cy + 5, 1.2f, c);
+		line(g, cx - 1.5f, cy, cx + 5, cy, 1.2f, c);
+	}
+
 	public static void palette(GuiGraphicsExtractor g, float cx, float cy, int c, int bg) {
 		Render2D.circle(g, cx, cy, 7.5f, c);
 		Render2D.circle(g, cx - 3, cy - 2.6f, 1.4f, bg);

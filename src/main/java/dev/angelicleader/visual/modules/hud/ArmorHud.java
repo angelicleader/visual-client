@@ -1,48 +1,64 @@
 package dev.angelicleader.visual.modules.hud;
 
-import dev.angelicleader.visual.gui.Theme;
 import dev.angelicleader.visual.hud.HudModule;
-import dev.angelicleader.visual.render.Fonts;
 import dev.angelicleader.visual.render.Render2D;
+import dev.angelicleader.visual.setting.BoolSetting;
 import dev.angelicleader.visual.util.ColorUtil;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
-/** Your armour with durability, bottom right above the hotbar (reference 06:58-07:05). */
+/** Your armour, bottom right (trailer 07:00 / 07:20): four item icons in a row with a thin durability line under each. */
 public class ArmorHud extends HudModule {
 	private static final EquipmentSlot[] SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+	private final BoolSetting durability = add(new BoolSetting("Durability", true));
 
 	public ArmorHud() {
-		super("Armor HUD", "Your armour and its durability", 1180 / 1920f, 990 / 1080f);
+		super("Armor HUD", "Your armour and its durability", 1368 / 1920f, 1022 / 1080f);
 		setDescriptionRu("Ваша броня и её прочность");
+		setNameRu("Броня");
+		setEnabled(true);
 	}
 
 	@Override
 	protected void draw(GuiGraphicsExtractor g, DeltaTracker delta, boolean preview) {
 		Minecraft mc = Minecraft.getInstance();
-		width = 4 * 22 + 3 * 3 + 16;
-		height = 40;
-		Render2D.shadow(g, 0, 4, width, height, 8, 14, Theme.SHADOW);
-		Render2D.rect(g, 0, 0, width, height, 8, Theme.hudPanel());
-		Render2D.outline(g, 0, 0, width, height, 8, 1, Theme.BORDER_HUD);
+		float icon = 20;
+		float pitch = 32;
+		width = 3 * pitch + icon;
+		height = icon + 6;
+		// the plate is drawn 8 / 6 px around the icons
 		if (mc.player == null) {
 			return;
 		}
-		float x = 8;
+		dev.angelicleader.visual.hud.HudStyle.card(g, -8, -6, width + 16, height + 12, 7);
+		float x = 0;
 		for (EquipmentSlot slot : SLOTS) {
 			ItemStack stack = mc.player.getItemBySlot(slot);
-			Render2D.rect(g, x, 6, 22, 22, 5, 0x10FFFFFF);
+			if (stack.isEmpty() && preview) {
+				stack = new ItemStack(switch (slot) {
+					case HEAD -> Items.DIAMOND_HELMET;
+					case CHEST -> Items.DIAMOND_CHESTPLATE;
+					case LEGS -> Items.DIAMOND_LEGGINGS;
+					default -> Items.DIAMOND_BOOTS;
+				});
+			}
 			if (!stack.isEmpty()) {
-				g.item(stack, (int) x + 3, 9);
-				if (stack.isDamageableItem()) {
-					float dur = 1f - stack.getDamageValue() / (float) stack.getMaxDamage();
-					Fonts.drawCentered(g, Math.round(dur * 100) + "%", x + 11, 29, 8, ColorUtil.healthColor(dur), false);
+				g.pose().pushMatrix();
+				g.pose().translate(x, 0);
+				g.pose().scale(icon / 16f, icon / 16f);
+				g.item(stack, 0, 0);
+				g.pose().popMatrix();
+				if (durability.isEnabled()) {
+					float d = stack.isDamageableItem() ? 1f - stack.getDamageValue() / (float) stack.getMaxDamage() : 1f;
+					Render2D.rect(g, x + 1, icon + 3, icon - 2, 2, 1, 0x40FFFFFF);
+					Render2D.rect(g, x + 1, icon + 3, (icon - 2) * d, 2, 1, ColorUtil.lerp(0xFFFF4D5E, 0xFF5EE6E6, d));
 				}
 			}
-			x += 25;
+			x += pitch;
 		}
 	}
 }

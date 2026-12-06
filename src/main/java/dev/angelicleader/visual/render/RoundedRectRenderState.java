@@ -18,12 +18,18 @@ public record RoundedRectRenderState(
 		float x, float y, float w, float h,
 		float radius, float softness, float outline,
 		int colorTL, int colorTR, int colorBR, int colorBL,
+		TextureSetup textureSetup,
 		@Nullable ScreenRectangle scissorArea,
 		@Nullable ScreenRectangle bounds
 ) implements GuiElementRenderState {
 
 	public static RoundedRectRenderState create(Matrix3x2fc pose, float x, float y, float w, float h, float radius,
 			float softness, float outline, int tl, int tr, int br, int bl, @Nullable ScreenRectangle scissor) {
+		return create(VcPipelines.ROUNDED_RECT, TextureSetup.noTexture(), pose, x, y, w, h, radius, softness, outline, tl, tr, br, bl, scissor);
+	}
+
+	public static RoundedRectRenderState create(RenderPipeline pipeline, TextureSetup texture, Matrix3x2fc pose, float x, float y,
+			float w, float h, float radius, float softness, float outline, int tl, int tr, int br, int bl, @Nullable ScreenRectangle scissor) {
 		float pad = softness + 1f;
 		int bx0 = (int) Math.floor(x - pad);
 		int by0 = (int) Math.floor(y - pad);
@@ -31,13 +37,9 @@ public record RoundedRectRenderState(
 		int by1 = (int) Math.ceil(y + h + pad);
 		ScreenRectangle b = new ScreenRectangle(bx0, by0, Math.max(1, bx1 - bx0), Math.max(1, by1 - by0)).transformMaxBounds(pose);
 		ScreenRectangle bounds = scissor != null ? scissor.intersection(b) : b;
-		return new RoundedRectRenderState(VcPipelines.ROUNDED_RECT, pose, x, y, w, h, radius, softness, outline, tl, tr, br, bl, scissor, bounds);
+		return new RoundedRectRenderState(pipeline, pose, x, y, w, h, radius, softness, outline, tl, tr, br, bl, texture, scissor, bounds);
 	}
 
-	@Override
-	public TextureSetup textureSetup() {
-		return TextureSetup.noTexture();
-	}
 
 	@Override
 	public void buildVertices(VertexConsumer consumer) {

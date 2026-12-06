@@ -32,21 +32,29 @@ import java.util.Map;
  * module cards (name, "...", capsule toggle); a floating dock under the window with four icons, the active one a
  * filled accent square. Layout constants are pixels of the 1080p reference at the reference UI scale 1.2.
  */
-public class ClickGuiScreen extends Screen {
-	static final float W = 980;
-	static final float H = 600;
-	static final float RADIUS = 17;
-	private static final float TOP = 48;
-	private static final float CONTENT_GAP = 22;
-	private static final float PAD = 24;
-	private static final float GUTTER = 38;
-	private static final float CARD_H = 43;
-	private static final float ROW_GAP = 7;
-	private static final float DOCK_GAP = 16;
-	private static final float DOCK_BTN = 32;
-	private static final float DOCK_PAD = 5;
-	private static final float ICON_STEP = 30;
-	private static final float SEARCH_W = 190;
+public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
+	// measured on the 1080p trailer frame 06:28 (UI Scale 1,2): window 958x598, header centre 47 px from the top,
+	// first card 107 px down, cards 440x60 with a 72 px pitch, 28 px side padding, 21 px gutter, dock 226x66
+	// overlapping the window's bottom edge by 26 px
+	static final float W = 958;
+	static final float H = 598;
+	static final float RADIUS = 12;
+	private static final float HEADER_CY = 47;
+	private static final float CARDS_TOP = 107;
+	private static final float PAD = 28;
+	private static final float GUTTER = 21;
+	private static final float CARD_H = 60;
+	private static final float ROW_GAP = 12;
+	private static final float NAME_SIZE = 16;
+	private static final float TAB_SIZE = 16;
+	private static final float TAB_GAP = 34;
+	private static final float TOGGLE_W = 38;
+	private static final float TOGGLE_H = 23;
+	private static final float DOCK_OVERLAP = 26;
+	private static final float DOCK_BTN = 38;
+	private static final float DOCK_STEP = 53;
+	private static final float DOCK_PAD = 14;
+	private static final float SEARCH_W = 210;
 	private static final float REFERENCE_UI_SCALE = 1.2f;
 
 	private static float winX = Float.NaN;
@@ -87,8 +95,12 @@ public class ClickGuiScreen extends Screen {
 		float base = Ui.px() * Theme.uiScale() / REFERENCE_UI_SCALE;
 		float vw = mc.getWindow().getGuiScaledWidth() / base;
 		float vh = mc.getWindow().getGuiScaledHeight() / base;
-		float fit = Math.min(1f, Math.min((vw - 48) / W, (vh - 32) / (H + DOCK_GAP + DOCK_BTN + DOCK_PAD * 2)));
+		float fit = Math.min(1f, Math.min((vw - 48) / W, (vh - 32) / totalHeight()));
 		return base * Math.max(0.3f, fit);
+	}
+
+	private static float totalHeight() {
+		return H - DOCK_OVERLAP + DOCK_BTN + DOCK_PAD * 2;
 	}
 
 	@Override
@@ -96,7 +108,7 @@ public class ClickGuiScreen extends Screen {
 		float s = scale();
 		float vw = width / s;
 		float vh = height / s;
-		float totalH = H + DOCK_GAP + DOCK_BTN + DOCK_PAD * 2;
+		float totalH = totalHeight();
 		if (Float.isNaN(winX) || winX < -W + 80 || winX > vw - 80 || winY < 0 || winY > vh - 60
 				|| winX + W > vw + 1 || winY + totalH > vh + 1) {
 			winX = (vw - W) / 2f;
@@ -170,38 +182,39 @@ public class ClickGuiScreen extends Screen {
 	// ---- geometry shared by drawing and hit tests ----
 
 	private float tabsStartX() {
-		return winX + PAD + 22 + 14;
+		return winX + 87;
 	}
 
 	private float tabWidth(Category c) {
-		return Fonts.width(Lang.tab(c), 15, true);
+		return Fonts.width(Lang.tab(c), TAB_SIZE, false);
 	}
-
-	private static final float TAB_GAP = 26;
 
 	private float rightIconsCenterY() {
-		return winY + TOP / 2f + 4;
+		return winY + HEADER_CY;
 	}
 
-	/** x centres of: spark, search, gear, avatar (right to left order reversed). */
 	private float avatarX() {
-		return winX + W - PAD - 24;
+		return winX + W - 27 - 39;
+	}
+
+	private float headerSeparatorX() {
+		return winX + W - 91;
 	}
 
 	private float gearCX() {
-		return avatarX() - 18;
+		return winX + W - 125;
 	}
 
 	private float searchCX() {
-		return gearCX() - ICON_STEP;
+		return winX + W - 169;
 	}
 
 	private float sparkCX() {
-		return searchCX() - ICON_STEP - searchAnim.getFloat() * (SEARCH_W - 20);
+		return winX + W - 212 - searchAnim.getFloat() * (SEARCH_W - 24);
 	}
 
 	private float searchFieldX() {
-		return searchCX() + 10 - SEARCH_W * searchAnim.getFloat();
+		return searchCX() + 14 - SEARCH_W * searchAnim.getFloat();
 	}
 
 	float gearX() {
@@ -213,11 +226,11 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private float bodyY() {
-		return winY + TOP + CONTENT_GAP - 8;
+		return winY + CARDS_TOP - 10;
 	}
 
 	private float bodyH() {
-		return winY + H - PAD + 4 - bodyY();
+		return winY + H - bodyY();
 	}
 
 	private float colW() {
@@ -229,19 +242,19 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private float cardY(int i) {
-		return bodyY() + 8 + (i / 2) * (CARD_H + ROW_GAP) - scroll;
+		return winY + CARDS_TOP + (i / 2) * (CARD_H + ROW_GAP) - scroll;
 	}
 
 	private float toggleX(float cardX) {
-		return cardX + colW() - 16 - 36;
+		return cardX + colW() - 23 - TOGGLE_W;
 	}
 
 	private float dotsCX(float cardX) {
-		return toggleX(cardX) - 12 - 8;
+		return toggleX(cardX) - 30;
 	}
 
 	private float dockW() {
-		return 4 * DOCK_BTN + 3 * 6 + DOCK_PAD * 2;
+		return 3 * DOCK_STEP + DOCK_BTN + DOCK_PAD * 2;
 	}
 
 	private float dockX() {
@@ -249,7 +262,11 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	private float dockY() {
-		return winY + H + DOCK_GAP;
+		return winY + H - DOCK_OVERLAP;
+	}
+
+	private float dockButtonX(int i) {
+		return dockX() + DOCK_PAD + i * DOCK_STEP;
 	}
 
 	// ---- drawing ----
@@ -257,54 +274,62 @@ public class ClickGuiScreen extends Screen {
 	private void drawWindow(GuiGraphicsExtractor g, float mx, float my, float a) {
 		float x = winX;
 		float y = winY;
-		Render2D.shadow(g, x, y + 20, W, H, RADIUS, 50, ColorUtil.multiplyAlpha(0xA6000000, a));
+		Render2D.shadow(g, x, y + 16, W, H, RADIUS, 44, ColorUtil.multiplyAlpha(0x8C000000, a));
 		Render2D.rect(g, x, y, W, H, RADIUS, ColorUtil.multiplyAlpha(Theme.window(), a));
-		Render2D.outline(g, x, y, W, H, RADIUS, 1, ColorUtil.multiplyAlpha(0x12FFFFFF, a));
+		Render2D.outline(g, x, y, W, H, RADIUS, 1, ColorUtil.multiplyAlpha(0x0CFFFFFF, a));
 
-		// logo + tabs
-		Icons.pulse(g, x + PAD + 11, y + TOP / 2f + 4, 18, ColorUtil.multiplyAlpha(Theme.accent(), a));
+		// logo + tabs with thin separators
+		float hy = y + HEADER_CY;
+		Icons.pulse(g, x + 47, hy, 21, ColorUtil.multiplyAlpha(Theme.accent(), a));
 		float tx = tabsStartX();
-		for (Category c : Category.values()) {
+		Category[] cats = Category.values();
+		for (int ci = 0; ci < cats.length; ci++) {
+			Category c = cats[ci];
 			float tw = tabWidth(c);
 			boolean active = c == tab && search.isEmpty();
-			boolean hover = inside(mx, my, tx - 6, y + 10, tw + 12, TOP - 8);
+			boolean hover = inside(mx, my, tx - 8, hy - 16, tw + 16, 32);
 			float h = hover(c, hover);
-			int col = active ? Theme.TEXT : ColorUtil.lerp(Theme.TAB_IDLE, Theme.TEXT, h);
-			Fonts.draw(g, Lang.tab(c), tx, y + TOP / 2f - 3.5f, 15, ColorUtil.multiplyAlpha(col, a), active);
+			int col = active ? Theme.TEXT : ColorUtil.lerp(Theme.TAB_IDLE, 0xFFB4B4BE, h);
+			Fonts.draw(g, Lang.tab(c), tx, hy - TAB_SIZE / 2f, TAB_SIZE, ColorUtil.multiplyAlpha(col, a), false);
 			tx += tw + TAB_GAP;
+			if (ci < cats.length - 1) {
+				Render2D.rect(g, tx - TAB_GAP / 2f - 0.5f, hy - 7, 1, 14, 0, ColorUtil.multiplyAlpha(Theme.SEPARATOR, a));
+			}
 		}
 
-		// right side: spark, search, gear, avatar
+		// right side: spark, search, gear | avatar
 		float iy = rightIconsCenterY();
 		Icons.spark(g, sparkCX(), iy, ColorUtil.multiplyAlpha(Theme.SPARK, a));
 		float sa = searchAnim.getFloat();
 		if (sa > 0.01f) {
 			float fx = searchFieldX();
-			Render2D.rect(g, fx, iy - 14, SEARCH_W * sa, 28, 8, ColorUtil.multiplyAlpha(Theme.INSET, a * sa));
-			Render2D.outline(g, fx, iy - 14, SEARCH_W * sa, 28, 8, 1,
+			Render2D.rect(g, fx, iy - 16, SEARCH_W * sa, 32, 7, ColorUtil.multiplyAlpha(Theme.INSET, a * sa));
+			Render2D.outline(g, fx, iy - 16, SEARCH_W * sa, 32, 7, 1,
 					ColorUtil.multiplyAlpha(searchFocused ? ColorUtil.withAlpha(Theme.accent(), 0x90) : 0x14FFFFFF, a * sa));
 			String shown = search.isEmpty() ? Lang.t("Search...") : search;
 			if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
 				shown = search + "|";
 			}
 			if (sa > 0.6f) {
-				Fonts.draw(g, Fonts.trim(shown, 13, false, SEARCH_W - 44), fx + 10, iy - 6, 13,
+				Fonts.draw(g, Fonts.trim(shown, 14, false, SEARCH_W - 48), fx + 12, iy - 7, 14,
 						ColorUtil.multiplyAlpha(search.isEmpty() && !searchFocused ? Theme.TEXT_3 : Theme.TEXT, a * sa), false);
 			}
 		}
-		boolean searchHover = inside(mx, my, searchCX() - 12, iy - 12, 24, 24);
+		boolean searchHover = inside(mx, my, searchCX() - 14, iy - 14, 28, 28);
 		Icons.search(g, searchCX(), iy, ColorUtil.multiplyAlpha(searchHover || sa > 0.5f ? Theme.TEXT : Theme.ICON, a));
-		boolean gearHover = inside(mx, my, gearCX() - 12, iy - 12, 24, 24);
+		boolean gearHover = inside(mx, my, gearCX() - 14, iy - 14, 28, 28);
 		Icons.gear(g, gearCX(), iy, ColorUtil.multiplyAlpha(gearHover || settingsPanel.isClientSettings() ? Theme.TEXT : Theme.ICON, a),
 				ColorUtil.multiplyAlpha(Theme.WINDOW | 0xFF000000, a));
-		drawAvatar(g, avatarX(), iy - 12, a);
+		Render2D.rect(g, headerSeparatorX(), iy - 10, 1, 20, 0, ColorUtil.multiplyAlpha(Theme.SEPARATOR, a));
+		drawAvatar(g, avatarX(), iy - 19.5f, a);
 
 		// module cards
 		List<Module> mods = visibleModules();
 		float bodyY = bodyY();
 		float bodyH = bodyH();
 		int rows = (mods.size() + 1) / 2;
-		float contentH = 8 + rows * (CARD_H + ROW_GAP) - ROW_GAP + 8;
+		// the list scrolls under the dock: last row must clear it
+		float contentH = 10 + rows * (CARD_H + ROW_GAP) - ROW_GAP + DOCK_OVERLAP + 14;
 		float maxScroll = Math.max(0, contentH - bodyH);
 		scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
 		scroll = Math.max(0, Math.min(maxScroll, scroll));
@@ -321,88 +346,79 @@ public class ClickGuiScreen extends Screen {
 			drawCard(g, mods.get(i), cx, cy, colW(), mx, my, hover, a);
 		}
 		if (mods.isEmpty()) {
-			Fonts.drawCentered(g, Lang.t("Nothing found"), x + W / 2f, bodyY + 40, 14, ColorUtil.multiplyAlpha(Theme.TEXT_3, a), false);
+			Fonts.drawCentered(g, Lang.t("Nothing found"), x + W / 2f, bodyY + 60, 16, ColorUtil.multiplyAlpha(Theme.TEXT_3, a), false);
 		}
 		g.disableScissor();
 	}
 
 	private void drawAvatar(GuiGraphicsExtractor g, float x, float y, float a) {
-		Render2D.rect(g, x - 1, y - 1, 26, 26, 8, ColorUtil.multiplyAlpha(0x22FFFFFF, a));
+		float sz = 39;
+		Render2D.rect(g, x, y, sz, sz, 10, ColorUtil.multiplyAlpha(0x1AFFFFFF, a));
 		if (minecraft.player != null && a > 0.5f) {
 			g.pose().pushMatrix();
-			g.pose().translate(x + 2, y + 2);
-			g.pose().scale(20 / 8f, 20 / 8f);
+			g.pose().translate(x + 5, y + 5);
+			g.pose().scale((sz - 10) / 8f, (sz - 10) / 8f);
 			PlayerFaceExtractor.extractRenderState(g, minecraft.player.getSkin(), 0, 0, 8);
 			g.pose().popMatrix();
 		}
-		Render2D.circle(g, x + 22, y + 22, 4.5f, ColorUtil.multiplyAlpha(Theme.WINDOW | 0xFF000000, a));
-		Render2D.circle(g, x + 22, y + 22, 3, ColorUtil.multiplyAlpha(Theme.ONLINE, a));
+		Render2D.circle(g, x + sz - 4, y + sz - 4, 5, ColorUtil.multiplyAlpha(Theme.WINDOW | 0xFF000000, a));
+		Render2D.circle(g, x + sz - 4, y + sz - 4, 3.3f, ColorUtil.multiplyAlpha(Theme.ONLINE, a));
 	}
 
 	private void drawCard(GuiGraphicsExtractor g, Module m, float x, float y, float w, float mx, float my, boolean hover, float a) {
 		float h = hover(m, hover);
 		float on = toggleAnim(m).getFloat();
-		int fill = ColorUtil.lerp(Theme.CARD_IDLE, Theme.CARD_ON, Math.max(on, h));
-		if (on > 0.01f) {
-			Render2D.shadow(g, x, y, w, CARD_H, Theme.RADIUS_CARD, 8, ColorUtil.multiplyAlpha(ColorUtil.withAlpha(Theme.accent(), 0x30), a * on));
-		}
+		int fill = ColorUtil.lerp(Theme.CARD_IDLE, Theme.CARD_ON, Math.max(on, h * 0.7f));
 		Render2D.rect(g, x, y, w, CARD_H, Theme.RADIUS_CARD, ColorUtil.multiplyAlpha(fill, a));
-		if (on > 0.01f) {
-			Render2D.outline(g, x, y, w, CARD_H, Theme.RADIUS_CARD, 1, ColorUtil.multiplyAlpha(ColorUtil.withAlpha(Theme.accent(), 0x80), a * on));
-		} else if (h > 0.01f) {
-			Render2D.outline(g, x, y, w, CARD_H, Theme.RADIUS_CARD, 1, ColorUtil.multiplyAlpha(0x0EFFFFFF, a * h));
-		}
-		int nameColor = ColorUtil.lerp(Theme.TEXT_OFF, Theme.TEXT_ON, Math.max(on, h * 0.6f));
-		Fonts.draw(g, Fonts.trim(m.getName(), 14, false, w - 120), x + 16, y + (CARD_H - 14) / 2f + 1.5f, 14,
+		int nameColor = ColorUtil.lerp(Theme.TEXT_OFF, Theme.TEXT_ON, Math.max(on, h * 0.55f));
+		Fonts.draw(g, Fonts.trim(Lang.name(m), NAME_SIZE, false, w - 150), x + 24, y + (CARD_H - NAME_SIZE) / 2f, NAME_SIZE,
 				ColorUtil.multiplyAlpha(nameColor, a), false);
 
-		// capsule toggle 36x20, knob 14
-		float tw = 36;
-		float th = 20;
+		// capsule toggle 38x23, knob 17
 		float tx = toggleX(x);
-		float ty = y + (CARD_H - th) / 2f;
-		Render2D.rect(g, tx, ty, tw, th, th / 2f, ColorUtil.multiplyAlpha(ColorUtil.lerp(Theme.TOGGLE_OFF, Theme.accent(), on), a));
-		float knobX = tx + th / 2f + (tw - th) * on;
-		Render2D.circle(g, knobX, ty + th / 2f, 7, ColorUtil.multiplyAlpha(ColorUtil.lerp(Theme.KNOB_OFF, 0xFFFFFFFF, on), a));
+		float ty = y + (CARD_H - TOGGLE_H) / 2f;
+		Render2D.rect(g, tx, ty, TOGGLE_W, TOGGLE_H, TOGGLE_H / 2f, ColorUtil.multiplyAlpha(ColorUtil.lerp(Theme.TOGGLE_OFF, Theme.accent(), on), a));
+		float knobX = tx + TOGGLE_H / 2f + (TOGGLE_W - TOGGLE_H) * on;
+		Render2D.circle(g, knobX, ty + TOGGLE_H / 2f, 8.5f, ColorUtil.multiplyAlpha(ColorUtil.lerp(Theme.KNOB_OFF, 0xFFFFFFFF, on), a));
 
 		// "..." settings button
 		float dcx = dotsCX(x);
-		boolean dotsHover = hover && inside(mx, my, dcx - 12, y, 24, CARD_H);
-		Icons.dots(g, dcx, ty + th / 2f, ColorUtil.multiplyAlpha(dotsHover ? Theme.TEXT : Theme.DOTS, a));
+		boolean dotsHover = hover && inside(mx, my, dcx - 14, y, 28, CARD_H);
+		Icons.dots(g, dcx, ty + TOGGLE_H / 2f, ColorUtil.multiplyAlpha(dotsHover ? Theme.TEXT : Theme.DOTS, a));
 	}
 
 	private void drawDock(GuiGraphicsExtractor g, float mx, float my, float a) {
 		float dx = dockX();
 		float dy = dockY();
 		float dh = DOCK_BTN + DOCK_PAD * 2;
-		Render2D.shadow(g, dx, dy + 6, dockW(), dh, 12, 18, ColorUtil.multiplyAlpha(0x80000000, a));
-		Render2D.rect(g, dx, dy, dockW(), dh, 12, ColorUtil.multiplyAlpha(0xF214131A, a));
-		Render2D.outline(g, dx, dy, dockW(), dh, 12, 1, ColorUtil.multiplyAlpha(0x14FFFFFF, a));
+		Render2D.shadow(g, dx, dy + 6, dockW(), dh, 10, 18, ColorUtil.multiplyAlpha(0x90000000, a));
+		Render2D.rect(g, dx, dy, dockW(), dh, 10, ColorUtil.multiplyAlpha(Theme.DOCK, a));
+		Render2D.outline(g, dx, dy, dockW(), dh, 10, 1, ColorUtil.multiplyAlpha(0x0EFFFFFF, a));
 		int active = settingsPanel.isClientSettings() ? 3 : dockActive;
 		for (int i = 0; i < 4; i++) {
-			float bx = dx + DOCK_PAD + i * (DOCK_BTN + 6);
+			float bx = dockButtonX(i);
 			float by = dy + DOCK_PAD;
 			boolean hover = inside(mx, my, bx, by, DOCK_BTN, DOCK_BTN);
 			if (i == active) {
-				Render2D.rect(g, bx, by, DOCK_BTN, DOCK_BTN, 8, ColorUtil.multiplyAlpha(Theme.accent(), a));
+				Render2D.rect(g, bx, by, DOCK_BTN, DOCK_BTN, 6, ColorUtil.multiplyAlpha(Theme.accent(), a));
 			} else if (hover) {
-				Render2D.rect(g, bx, by, DOCK_BTN, DOCK_BTN, 8, ColorUtil.multiplyAlpha(0x12FFFFFF, a));
+				Render2D.rect(g, bx, by, DOCK_BTN, DOCK_BTN, 6, ColorUtil.multiplyAlpha(0x10FFFFFF, a));
 			}
-			int c = ColorUtil.multiplyAlpha(i == active || hover ? Theme.TEXT : Theme.ICON, a);
+			int c = ColorUtil.multiplyAlpha(i == active ? Theme.TEXT : hover ? 0xFFC8C8D0 : Theme.ICON, a);
 			float icx = bx + DOCK_BTN / 2f;
 			float icy = by + DOCK_BTN / 2f;
 			switch (i) {
 				case 0 -> Icons.sliders(g, icx, icy, c);
 				case 1 -> Icons.map(g, icx, icy, c);
-				case 2 -> Icons.cloud(g, icx, icy, c);
-				default -> Icons.palette(g, icx, icy, c, i == active ? Theme.accent() : Theme.WINDOW | 0xFF000000);
+				case 2 -> Icons.calendar(g, icx, icy, c);
+				default -> Icons.hexGear(g, icx, icy, c);
 			}
 		}
 	}
 
 	private int dockButtonAt(float mx, float my) {
 		for (int i = 0; i < 4; i++) {
-			if (inside(mx, my, dockX() + DOCK_PAD + i * (DOCK_BTN + 6), dockY() + DOCK_PAD, DOCK_BTN, DOCK_BTN)) {
+			if (inside(mx, my, dockButtonX(i), dockY() + DOCK_PAD, DOCK_BTN, DOCK_BTN)) {
 				return i;
 			}
 		}
@@ -410,10 +426,14 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	List<Module> visibleModules() {
-		if (!search.isEmpty()) {
-			return VisualClient.get().modules().search(search);
-		}
-		return VisualClient.get().modules().byCategory(tab);
+		List<Module> list = new java.util.ArrayList<>(search.isEmpty()
+				? VisualClient.get().modules().byCategory(tab)
+				: VisualClient.get().modules().search(search));
+		// the client settings live behind the gear, not on a card
+		list.removeIf(m -> m instanceof ClientSettings);
+		java.util.Locale l = java.util.Locale.ROOT;
+		list.sort(java.util.Comparator.comparing((Module m) -> Lang.name(m).toLowerCase(l)));
+		return list;
 	}
 
 	Animation toggleAnim(Module m) {
@@ -434,6 +454,26 @@ public class ClickGuiScreen extends Screen {
 
 	float winX() {
 		return winX;
+	}
+
+	@Override
+	public float areaX() {
+		return winX;
+	}
+
+	@Override
+	public float areaY() {
+		return winY;
+	}
+
+	@Override
+	public float areaW() {
+		return W;
+	}
+
+	@Override
+	public float areaH() {
+		return H;
 	}
 
 	float winY() {
@@ -459,8 +499,12 @@ public class ClickGuiScreen extends Screen {
 			return true;
 		}
 		float iy = rightIconsCenterY();
-		if (inside(mx, my, searchCX() - 12, iy - 14, 24, 28) || searchAnim.getFloat() > 0.5f
-				&& inside(mx, my, searchFieldX(), iy - 14, SEARCH_W, 28)) {
+		int dockHit = dockButtonAt(mx, my);
+		if (dockHit >= 0) {
+			return clickDock(dockHit);
+		}
+		if (inside(mx, my, searchCX() - 14, iy - 16, 28, 32) || searchAnim.getFloat() > 0.5f
+				&& inside(mx, my, searchFieldX(), iy - 16, SEARCH_W, 32)) {
 			searchFocused = true;
 			return true;
 		}
@@ -468,13 +512,13 @@ public class ClickGuiScreen extends Screen {
 		float tx = tabsStartX();
 		for (Category c : Category.values()) {
 			float tw = tabWidth(c);
-			if (inside(mx, my, tx - 6, winY + 10, tw + 12, TOP - 8)) {
+			if (inside(mx, my, tx - 8, iy - 16, tw + 16, 32)) {
 				openTab(c);
 				return true;
 			}
 			tx += tw + TAB_GAP;
 		}
-		if (inside(mx, my, gearCX() - 12, iy - 12, 24, 24)) {
+		if (inside(mx, my, gearCX() - 14, iy - 14, 28, 28)) {
 			settingsPanel.open(VisualClient.get().modules().get(ClientSettings.class));
 			return true;
 		}
@@ -483,14 +527,14 @@ public class ClickGuiScreen extends Screen {
 			return clickDock(dock);
 		}
 		List<Module> mods = visibleModules();
-		if (my >= bodyY() && my <= bodyY() + bodyH()) {
+		if (my >= bodyY() && my <= bodyY() + bodyH() && !inside(mx, my, dockX(), dockY(), dockW(), DOCK_BTN + DOCK_PAD * 2)) {
 			for (int i = 0; i < mods.size(); i++) {
 				float cx = cardX(i);
 				float cy = cardY(i);
 				if (inside(mx, my, cx, cy, colW(), CARD_H)) {
 					Module m = mods.get(i);
 					if (button == 1 || inside(mx, my, dotsCX(cx) - 12, cy, 24, CARD_H)) {
-						settingsPanel.open(m);
+						settingsPanel.openAt(m, cx, cy, colW(), i % 2 == 0);
 					} else if (button == 0) {
 						m.toggle();
 					}
@@ -498,7 +542,7 @@ public class ClickGuiScreen extends Screen {
 				}
 			}
 		}
-		if (button == 0 && inside(mx, my, winX, winY, W, TOP)) {
+		if (button == 0 && inside(mx, my, winX, winY, W, CARDS_TOP - 14)) {
 			draggingWindow = true;
 			dragDX = mx - winX;
 			dragDY = my - winY;
@@ -606,8 +650,15 @@ public class ClickGuiScreen extends Screen {
 		VisualClient.get().saveConfig();
 	}
 
+	/** Opens a module's popup next to its card when the card is on the current tab, centred otherwise. */
 	public void openSettings(Module m) {
-		settingsPanel.open(m);
+		List<Module> mods = visibleModules();
+		int i = mods.indexOf(m);
+		if (i >= 0) {
+			settingsPanel.openAt(m, cardX(i), cardY(i), colW(), i % 2 == 0);
+		} else {
+			settingsPanel.open(m);
+		}
 	}
 
 	public void openTab(Category c) {
@@ -632,6 +683,6 @@ public class ClickGuiScreen extends Screen {
 		}
 		float s = scale();
 		// x, y, w, h of the card and the toggle centre, all in GUI units (screen space, ignoring the open animation)
-		return new float[]{cardX(i) * s, cardY(i) * s, colW() * s, CARD_H * s, (toggleX(cardX(i)) + 18) * s, (cardY(i) + CARD_H / 2f) * s};
+		return new float[]{cardX(i) * s, cardY(i) * s, colW() * s, CARD_H * s, (toggleX(cardX(i)) + TOGGLE_W / 2f) * s, (cardY(i) + CARD_H / 2f) * s};
 	}
 }

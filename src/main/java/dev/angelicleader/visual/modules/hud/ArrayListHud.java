@@ -25,6 +25,7 @@ public class ArrayListHud extends HudModule {
 	public ArrayListHud() {
 		super("ArrayList", "List of enabled modules", 1 - 16 / 1920f, 16 / 1080f);
 		setDescriptionRu("Список включённых модулей");
+		setNameRu("Список модулей");
 	}
 
 	@Override
@@ -42,23 +43,23 @@ public class ArrayListHud extends HudModule {
 				mods.add(m);
 			}
 		}
-		mods.sort(Comparator.comparingDouble((Module m) -> Fonts.width(m.getName(), size, false)).reversed());
+		mods.sort(Comparator.comparingDouble((Module m) -> Fonts.width(dev.angelicleader.visual.gui.Lang.name(m), size, false)).reversed());
 		float maxW = 90;
 		for (Module m : mods) {
-			maxW = Math.max(maxW, Fonts.width(m.getName(), size, false) + 22);
+			maxW = Math.max(maxW, Fonts.width(dev.angelicleader.visual.gui.Lang.name(m), size, false) + 22);
 		}
 		width = maxW;
 		float y = 0;
 		int i = 0;
 		for (Module m : mods) {
 			float t = anims.get(m).getFloat();
-			float w = Fonts.width(m.getName(), size, false) + 22;
+			float w = Fonts.width(dev.angelicleader.visual.gui.Lang.name(m), size, false) + 22;
 			float x = width - w + (1 - t) * (w + 6);
 			float h = rowH * t;
 			int accent = ColorUtil.lerp(Theme.accent(), Theme.accent2(), mods.size() <= 1 ? 0 : i / (float) (mods.size() - 1));
-			Render2D.rect(g, x, y, w, h, 6, ColorUtil.multiplyAlpha(Theme.hudPanel(), t));
+			dev.angelicleader.visual.hud.HudStyle.card(g, x, y, w, h, 6, t);
 			Render2D.rect(g, x + w - 4, y + 4, 2.5f, Math.max(0, h - 8), 1.25f, ColorUtil.multiplyAlpha(accent, t));
-			Fonts.draw(g, m.getName(), x + 9, y + (h - size) / 2f + 0.5f, size, ColorUtil.multiplyAlpha(Theme.TEXT, t), false);
+			Fonts.draw(g, dev.angelicleader.visual.gui.Lang.name(m), x + 9, y + (h - size) / 2f + 0.5f, size, ColorUtil.multiplyAlpha(Theme.TEXT, t), false);
 			y += h + 1;
 			i++;
 		}

@@ -13,7 +13,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 public abstract class HudModule extends Module {
 	public final NumberSetting posX;
 	public final NumberSetting posY;
-	public final NumberSetting scale = add(new NumberSetting("Scale", 1.0, 0.5, 2.0, 0.05, "x"));
+	public final NumberSetting scale = add(new NumberSetting("Scale", 1.0, 0.5, 2.0, 0.1));
 	protected float width = 60;
 	protected float height = 16;
 

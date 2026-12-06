@@ -20,6 +20,7 @@ public abstract class Module {
 	private final BindSetting bind;
 	private boolean enabled;
 	private String descriptionRu;
+	private String nameRu;
 	private BiConsumer<Module, Boolean> toggleListener = (m, e) -> { };
 
 	protected Module(String name, String description, Category category) {
@@ -60,10 +61,20 @@ public abstract class Module {
 		this.descriptionRu = text;
 	}
 
+	/** Russian display name (the ClickGUI shows it when the interface language is Russian). */
+	public String getNameRu() {
+		return nameRu;
+	}
+
+	protected void setNameRu(String text) {
+		this.nameRu = text;
+	}
+
 	/** True if the module name or a description contains the query (case-insensitive). */
 	public boolean matches(String lowerQuery) {
 		java.util.Locale l = java.util.Locale.ROOT;
 		return name.toLowerCase(l).contains(lowerQuery) || description.toLowerCase(l).contains(lowerQuery)
+				|| nameRu != null && nameRu.toLowerCase(l).contains(lowerQuery)
 				|| descriptionRu != null && descriptionRu.toLowerCase(l).contains(lowerQuery);
 	}
 

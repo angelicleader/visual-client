@@ -18,7 +18,15 @@ public final class HudRenderer {
 		if (mc.player == null) {
 			return;
 		}
-		boolean editor = mc.gui.screen() instanceof HudEditorScreen;
+		if (mc.gui.screen() instanceof HudEditorScreen) {
+			// the editor draws the elements itself, above its dimmed background
+			return;
+		}
+		renderAll(g, delta, false);
+	}
+
+	/** Draws every enabled HUD module; {@code editor} = sample content for empty elements. */
+	public static void renderAll(GuiGraphicsExtractor g, DeltaTracker delta, boolean editor) {
 		float k = Ui.px();
 		int w = Math.round(g.guiWidth() / k);
 		int h = Math.round(g.guiHeight() / k);

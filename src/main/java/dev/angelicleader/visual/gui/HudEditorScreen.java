@@ -4,6 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.angelicleader.visual.VisualClient;
 import dev.angelicleader.visual.hud.HudModule;
 import dev.angelicleader.visual.module.Module;
+import dev.angelicleader.visual.modules.hud.CooldownsHud;
+import dev.angelicleader.visual.modules.hud.Hotkeys;
+import dev.angelicleader.visual.modules.hud.KeystrokesHud;
+import dev.angelicleader.visual.modules.hud.PotionHud;
+import dev.angelicleader.visual.modules.hud.TargetHud;
 import dev.angelicleader.visual.render.Fonts;
 import dev.angelicleader.visual.render.Render2D;
 import dev.angelicleader.visual.render.Ui;
@@ -16,14 +21,19 @@ import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /**
- * HUD editor after the reference (06:59-07:15): world dimmed, faint 40 px grid, widgets draggable with magnetic
- * snapping to screen edges, centre lines and other widgets' edges (accent guide lines), Alt for free movement,
- * right click opens the widget's settings, the x on a widget hides it. Works in 1080p reference pixels like the HUD.
+ * HUD editor after the trailer (07:00 / 07:04 / 07:06, 1080p): world dimmed under a faint grid; every enabled
+ * element carries a small label above it (icon + name, x on the right to hide it); disabled elements show a faded
+ * label with a + to turn them on; a "Сетка / Свободное" switch at the top left (grid = magnetic snapping to edges,
+ * centre and other elements with accent guide lines; free = no snapping, Alt does the same temporarily); a hint pill
+ * at the bottom; right click opens the element's settings popup right next to it. Works in 1080p reference pixels.
  */
-public class HudEditorScreen extends Screen {
+public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 	private static final float SNAP = 8;
+	private static final float LABEL_H = 22;
+	private static boolean gridMode = true;
 
 	private final @Nullable Screen parent;
+	private final SettingsPanel popup = new SettingsPanel(this);
 	private HudModule dragging;
 	private float offX;
 	private float offY;
@@ -47,6 +57,27 @@ public class HudEditorScreen extends Screen {
 		return Math.round(height / k());
 	}
 
+	// popup host: the whole screen in ClickGUI layout units
+	@Override
+	public float areaX() {
+		return 0;
+	}
+
+	@Override
+	public float areaY() {
+		return 0;
+	}
+
+	@Override
+	public float areaW() {
+		return width / ClickGuiScreen.scale();
+	}
+
+	@Override
+	public float areaH() {
+		return height / ClickGuiScreen.scale();
+	}
+
 	@Override
 	public boolean isPauseScreen() {
 		return false;
@@ -54,17 +85,31 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float a) {
-		g.fill(0, 0, width, height, 0xA60A0A10);
+		g.fill(0, 0, width, height, 0x8C0A0A10);
+		if (!gridMode) {
+			return;
+		}
 		float k = k();
 		g.pose().pushMatrix();
 		g.pose().scale(k, k);
 		for (int x = 40; x < vw(); x += 40) {
-			Render2D.rect(g, x, 0, 1, vh(), 0, 0x0DFFFFFF);
+			Render2D.rect(g, x, 0, 1, vh(), 0, 0x0AFFFFFF);
 		}
 		for (int y = 40; y < vh(); y += 40) {
-			Render2D.rect(g, 0, y, vw(), 1, 0, 0x0DFFFFFF);
+			Render2D.rect(g, 0, y, vw(), 1, 0, 0x0AFFFFFF);
 		}
 		g.pose().popMatrix();
+	}
+
+	private static void moduleIcon(GuiGraphicsExtractor g, HudModule m, float cx, float cy, int c) {
+		switch (m) {
+			case TargetHud t -> Icons.person(g, cx, cy, c);
+			case CooldownsHud t -> Icons.stopwatch(g, cx, cy, c);
+			case PotionHud t -> Icons.flask(g, cx, cy, c);
+			case KeystrokesHud t -> Icons.command(g, cx, cy, c);
+			case Hotkeys t -> Icons.command(g, cx, cy, c);
+			default -> Render2D.outline(g, cx - 5, cy - 5, 10, 10, 3, 1.3f, c);
+		}
 	}
 
 	@Override
@@ -72,43 +117,100 @@ public class HudEditorScreen extends Screen {
 		float k = k();
 		float mx = mouseX / k;
 		float my = mouseY / k;
+		dev.angelicleader.visual.hud.HudRenderer.renderAll(g, minecraft.getDeltaTracker(), true);
 		g.pose().pushMatrix();
 		g.pose().scale(k, k);
 		if (dragging != null) {
+			int guide = ColorUtil.withAlpha(Theme.accent(), 0xD0);
 			if (guideX != null) {
-				Render2D.rect(g, guideX - 0.5f, 0, 1.5f, vh(), 0, ColorUtil.withAlpha(Theme.accent(), 0xE0));
+				Render2D.rect(g, guideX - 0.5f, 0, 1.5f, vh(), 0, guide);
 			}
 			if (guideY != null) {
-				Render2D.rect(g, 0, guideY - 0.5f, vw(), 1.5f, 0, ColorUtil.withAlpha(Theme.accent(), 0xE0));
+				Render2D.rect(g, 0, guideY - 0.5f, vw(), 1.5f, 0, guide);
 			}
 		}
-		HudModule hovered = elementAt(mx, my);
+		HudModule hovered = popup.isOpen() ? null : elementAt(mx, my);
 		for (Module m : VisualClient.get().modules().getModules()) {
-			if (m instanceof HudModule hud && hud.isEnabled()) {
-				float x = hud.getX(vw());
-				float y = hud.getY(vh());
-				float w = hud.getScaledWidth();
-				float h = hud.getScaledHeight();
-				boolean active = hud == hovered || hud == dragging;
-				Render2D.outline(g, x - 3, y - 3, w + 6, h + 6, 12, active ? 1.5f : 1,
-						active ? Theme.accent() : 0x40FFFFFF);
+			if (!(m instanceof HudModule hud)) {
+				continue;
+			}
+			float y = hud.getY(vh());
+			float w = hud.getScaledWidth();
+			boolean on = hud.isEnabled();
+			float x = labelX(hud);
+			boolean active = on && (hud == hovered || hud == dragging);
+			float ly = labelY(hud);
+			if (ly < 0) {
+				// no room above (top edge): label to the right of the element, vertically centred
+				x = Math.min(hud.getX(vw()) + w + 10, vw() - (40 + Fonts.width(Lang.name(hud), 13, false)) - 4);
+				ly = y + hud.getScaledHeight() / 2f - LABEL_H / 2f + 2;
+			}
+			int labelColor = on ? (active ? Theme.TEXT : 0xFFE2E2E8) : 0x70E2E2E8;
+			moduleIcon(g, hud, x + 6, ly + LABEL_H / 2f - 2, labelColor);
+			String name = Lang.name(hud);
+			Fonts.draw(g, name, x + 16, ly + LABEL_H / 2f - 8.5f, 13, labelColor, false);
+			if (on) {
+				float cx = Math.max(x + 16 + Fonts.width(name, 13, false) + 14, x < hud.getX(vw()) + w ? hud.getX(vw()) + w - 6 : 0);
+				Render2D.circle(g, cx, ly + LABEL_H / 2f - 2, 7, active ? 0x40FFFFFF : 0x22FFFFFF);
+				g.pose().pushMatrix();
+				g.pose().translate(cx, ly + LABEL_H / 2f - 2);
+				g.pose().scale(0.65f, 0.65f);
+				Icons.close(g, 0, 0, active ? Theme.TEXT : 0xFFB0B0BA);
+				g.pose().popMatrix();
 				if (active) {
-					// anchor (+) and hide (x) handles on the top edge
-					Render2D.circle(g, x + w - 4, y - 3, 8, Theme.POPUP | 0xFF000000);
-					Icons.close(g, x + w - 4, y - 3, Theme.TEXT);
-					Render2D.circle(g, x + w - 24, y - 3, 8, Theme.POPUP | 0xFF000000);
-					Icons.line(g, x + w - 28, y - 3, x + w - 20, y - 3, 1.5f, Theme.TEXT);
-					Icons.line(g, x + w - 24, y - 7, x + w - 24, y + 1, 1.5f, Theme.TEXT);
-					float lw = Fonts.width(hud.getName(), 12, true) + 16;
-					float ly = y - 30 < 0 ? y + h + 8 : y - 30;
-					Render2D.rect(g, x - 3, ly, lw, 22, 6, Theme.accent());
-					Fonts.draw(g, hud.getName(), x + 5, ly + 5, 12, 0xFFFFFFFF, true);
+					Render2D.outline(g, hud.getX(vw()) - 4, y - 4, w + 8, hud.getScaledHeight() + 8, 10, 1, ColorUtil.withAlpha(Theme.accent(), 0x90));
 				}
+			} else {
+				float cx = x + 16 + Fonts.width(name, 13, false) + 14;
+				Render2D.circle(g, cx, ly + LABEL_H / 2f - 2, 7, 0x40FFFFFF);
+				Icons.plus(g, cx, ly + LABEL_H / 2f - 2, 0xFF1A1A20);
 			}
 		}
-		String hint = Lang.russian() ? "Удерживайте ALT для свободного перемещения" : "Hold ALT for free movement";
-		Fonts.drawCentered(g, hint, vw() / 2f, vh() - 40, 13, 0xCCFFFFFF, false);
+
+		// grid / free switch, top left (07:00)
+		float sx = 24;
+		float sy = 26;
+		String gridLabel = Lang.t("Grid");
+		String freeLabel = Lang.t("Free");
+		float gw = Fonts.width(gridLabel, 12, false) + 34;
+		float fw = Fonts.width(freeLabel, 12, false) + 34;
+		Render2D.rect(g, sx, sy, gw + fw + 8, 32, 16, 0xE618181F);
+		Render2D.rect(g, sx + 4 + (gridMode ? 0 : gw), sy + 4, gridMode ? gw : fw, 24, 12, Theme.accent());
+		Icons.grid(g, sx + 4 + 15, sy + 16, gridMode ? Theme.TEXT : Theme.ICON);
+		Fonts.draw(g, gridLabel, sx + 4 + 26, sy + 10, 12, gridMode ? Theme.TEXT : Theme.TEXT_2, false);
+		Render2D.outline(g, sx + 4 + gw + 10, sy + 11, 10, 10, 2, 1.2f, gridMode ? Theme.ICON : Theme.TEXT);
+		Fonts.draw(g, freeLabel, sx + 4 + gw + 26, sy + 10, 12, gridMode ? Theme.TEXT_2 : Theme.TEXT, false);
+
+		// hint pill at the bottom centre
+		String hint = Lang.t("Hold ALT for free movement");
+		float hw = Fonts.width(hint, 12, false) + 28;
+		Render2D.rect(g, vw() / 2f - hw / 2f, vh() - 100, hw, 28, 14, 0xD918181F);
+		Fonts.drawCentered(g, hint, vw() / 2f, vh() - 100 + 8, 12, 0xE6FFFFFF, false);
 		g.pose().popMatrix();
+
+		if (popup.isOpen()) {
+			float s = ClickGuiScreen.scale();
+			g.pose().pushMatrix();
+			g.pose().scale(s, s);
+			popup.draw(g, mouseX / s, mouseY / s, 1f);
+			g.pose().popMatrix();
+		}
+	}
+
+	/** Top of an element's label above it, or -1 when there is no room above. */
+	private float labelY(HudModule hud) {
+		float ly = hud.getY(vh()) - LABEL_H + 2;
+		return ly < 2 ? -1 : ly;
+	}
+
+	/** Left edge of an element's label: the element's left, pulled in so the whole label stays on screen. */
+	private float labelX(HudModule hud) {
+		float lw = 16 + Fonts.width(Lang.name(hud), 13, false) + 24;
+		return Math.max(4, Math.min(hud.getX(vw()), vw() - lw - 4));
+	}
+
+	private boolean onGridSwitch(float mx, float my) {
+		return mx >= 24 && mx <= 24 + 200 && my >= 26 && my <= 58;
 	}
 
 	private @Nullable HudModule elementAt(float mx, float my) {
@@ -117,7 +219,7 @@ public class HudEditorScreen extends Screen {
 			if (m instanceof HudModule hud && hud.isEnabled()) {
 				float x = hud.getX(vw());
 				float y = hud.getY(vh());
-				if (mx >= x - 3 && mx <= x + hud.getScaledWidth() + 3 && my >= y - 11 && my <= y + hud.getScaledHeight() + 3) {
+				if (mx >= x - 4 && mx <= x + hud.getScaledWidth() + 4 && my >= y - LABEL_H && my <= y + hud.getScaledHeight() + 4) {
 					found = hud;
 				}
 			}
@@ -125,33 +227,73 @@ public class HudEditorScreen extends Screen {
 		return found;
 	}
 
+	/** Label "x" / "+" button hit test for a module (enabled or not). */
+	private boolean onLabelButton(HudModule hud, float mx, float my) {
+		float x = labelX(hud);
+		float y = hud.getY(vh());
+		float ly = labelY(hud);
+		if (ly < 0) {
+			x = Math.min(hud.getX(vw()) + hud.getScaledWidth() + 10, vw() - (40 + Fonts.width(Lang.name(hud), 13, false)) - 4);
+			ly = y + hud.getScaledHeight() / 2f - LABEL_H / 2f + 2;
+		}
+		float nameEnd = x + 16 + Fonts.width(Lang.name(hud), 13, false) + 14;
+		float cx = hud.isEnabled() && x < hud.getX(vw()) + hud.getScaledWidth() ? Math.max(nameEnd, hud.getX(vw()) + hud.getScaledWidth() - 6) : nameEnd;
+		return Math.hypot(mx - cx, my - (ly + LABEL_H / 2f - 2)) <= 9;
+	}
+
+	/** Opens a HUD element's settings popup next to it (used by right click and the in-game test). */
+	public void openSettings(HudModule hud) {
+		float s = ClickGuiScreen.scale();
+		float k = k();
+		float x = hud.getX(vw()) * k / s;
+		float y = hud.getY(vh()) * k / s;
+		float w = hud.getScaledWidth() * k / s;
+		boolean right = x + w + 260 < areaW();
+		popup.openAt(hud, x, y, w + 30, right);
+	}
+
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (popup.isOpen()) {
+			float s = ClickGuiScreen.scale();
+			if (!popup.mouseClicked((float) event.x() / s, (float) event.y() / s, event.button())) {
+				popup.close();
+			}
+			return true;
+		}
 		float mx = (float) event.x() / k();
 		float my = (float) event.y() / k();
+		if (onGridSwitch(mx, my)) {
+			gridMode = !gridMode;
+			return true;
+		}
+		for (Module m : VisualClient.get().modules().getModules()) {
+			if (m instanceof HudModule hud && onLabelButton(hud, mx, my)) {
+				hud.toggle();
+				return true;
+			}
+		}
 		HudModule hud = elementAt(mx, my);
 		if (hud == null) {
 			return true;
 		}
-		float x = hud.getX(vw());
-		float y = hud.getY(vh());
-		float w = hud.getScaledWidth();
-		if (Math.hypot(mx - (x + w - 4), my - (y - 3)) <= 8) {
-			hud.setEnabled(false);
-			return true;
-		}
 		if (event.button() == 1) {
-			minecraft.gui.setScreen(ClickGuiScreen.withSettings(hud));
+			openSettings(hud);
 			return true;
 		}
 		dragging = hud;
-		offX = mx - x;
-		offY = my - y;
+		offX = mx - hud.getX(vw());
+		offY = my - hud.getY(vh());
 		return true;
 	}
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (popup.isOpen()) {
+			float s = ClickGuiScreen.scale();
+			popup.mouseDragged((float) event.x() / s, (float) event.y() / s);
+			return true;
+		}
 		if (dragging == null) {
 			return true;
 		}
@@ -163,15 +305,13 @@ public class HudEditorScreen extends Screen {
 		float y = my - offY;
 		guideX = null;
 		guideY = null;
-		if (!event.hasAltDown()) {
-			float[] xs = snapTargets(true);
-			float[] ys = snapTargets(false);
-			float[] sx = snap(x, w, xs);
+		if (gridMode && !event.hasAltDown()) {
+			float[] sx = snap(x, w, snapTargets(true));
 			x = sx[0];
 			if (sx[1] >= 0) {
 				guideX = sx[1];
 			}
-			float[] sy = snap(y, h, ys);
+			float[] sy = snap(y, h, snapTargets(false));
 			y = sy[0];
 			if (sy[1] >= 0) {
 				guideY = sy[1];
@@ -225,6 +365,7 @@ public class HudEditorScreen extends Screen {
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
+		popup.mouseReleased();
 		dragging = null;
 		guideX = null;
 		guideY = null;
@@ -232,9 +373,24 @@ public class HudEditorScreen extends Screen {
 	}
 
 	@Override
+	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (popup.isOpen()) {
+			popup.scroll(scrollY);
+		}
+		return true;
+	}
+
+	@Override
 	public boolean keyPressed(KeyEvent event) {
+		if (popup.keyPressed(event.key())) {
+			return true;
+		}
 		if (event.key() == InputConstants.KEY_ESCAPE) {
-			onClose();
+			if (popup.isOpen()) {
+				popup.close();
+			} else {
+				onClose();
+			}
 			return true;
 		}
 		return super.keyPressed(event);

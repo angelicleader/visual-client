@@ -48,6 +48,24 @@ public final class Render2D {
 		rect(g, cx - r, cy - r, r * 2, r * 2, r, color);
 	}
 
+	/**
+	 * Backdrop blur under a HUD card: the blurred frame clipped to the rounded rect, tinted by {@code tint} (rgb
+	 * multiply, alpha = fade). Returns false when blur is unavailable so the caller can use a more opaque fill.
+	 */
+	public static boolean blur(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, int tint) {
+		if (w <= 0 || h <= 0 || ColorUtil.alpha(tint) == 0) {
+			return false;
+		}
+		com.mojang.renderpearl.api.textures.GpuTextureView view = HudBlur.request();
+		if (view == null) {
+			return false;
+		}
+		submit(g, RoundedRectRenderState.create(VcPipelines.BLUR_RECT,
+				net.minecraft.client.gui.render.TextureSetup.singleTexture(view, HudBlur.sampler()),
+				new Matrix3x2f(g.pose()), x, y, w, h, radius, 0, 0, tint, tint, tint, tint, g.scissorStack.peek()));
+		return true;
+	}
+
 	/** Panel in the client style: shadow, fill and a hairline border. */
 	public static void panel(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius,
 			int fill, int border, int shadow, float alpha) {

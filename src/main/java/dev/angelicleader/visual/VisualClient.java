@@ -97,6 +97,9 @@ public final class VisualClient implements ClientModInitializer {
 		modules.register(new Coordinates());
 		modules.register(new FpsHud());
 		modules.register(new ArmorHud());
+		modules.register(new dev.angelicleader.visual.modules.hud.KeystrokesHud());
+		modules.register(new dev.angelicleader.visual.modules.hud.CooldownsHud());
+		dev.angelicleader.visual.modules.VisualModules.registerAll(modules);
 
 		settings.preferVulkan.onChange(v -> bootstrapPrefs().setPreferVulkan(v));
 		config = new ConfigManager(modules, configDir().resolve("config.json"));
@@ -105,7 +108,7 @@ public final class VisualClient implements ClientModInitializer {
 
 		modules.addToggleListener((m, enabled) -> {
 			if (settings.toggleNotifications.isEnabled() && m.isVisibleInArrayList()) {
-				notifications.push(m.getName(), dev.angelicleader.visual.gui.Lang.t(enabled ? "Enabled" : "Disabled"),
+				notifications.push(dev.angelicleader.visual.gui.Lang.name(m), dev.angelicleader.visual.gui.Lang.t(enabled ? "Module enabled" : "Module disabled"),
 						enabled ? Notification.Type.SUCCESS : Notification.Type.ERROR, 2800);
 			}
 		});
