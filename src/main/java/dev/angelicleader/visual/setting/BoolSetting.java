@@ -1,0 +1,32 @@
+package dev.angelicleader.visual.setting;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
+
+public class BoolSetting extends Setting<Boolean> {
+	public BoolSetting(String name, boolean defaultValue) {
+		super(name, defaultValue);
+	}
+
+	public boolean isEnabled() {
+		return value;
+	}
+
+	public void toggle() {
+		set(!value);
+	}
+
+	@Override
+	public JsonElement toJson() {
+		return new JsonPrimitive(value);
+	}
+
+	@Override
+	public boolean fromJson(JsonElement element) {
+		if (element != null && element.isJsonPrimitive() && element.getAsJsonPrimitive().isBoolean()) {
+			set(element.getAsBoolean());
+			return true;
+		}
+		return false;
+	}
+}
