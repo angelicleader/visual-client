@@ -338,7 +338,7 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 		Fonts.draw(g, title, titleX, cy - 9.2f, 17f, ColorUtil.multiplyAlpha(0xFFFFFFFF, a), true);
 		int activeCount = countActiveModules(VisualClient.get().modules().getModules());
 		float countX = titleX + Fonts.width(title, 17f, true) + 10f;
-		Fonts.draw(g, activeCount + " on", countX, cy - 4.5f, 12f, ColorUtil.multiplyAlpha(0xB8FFFFFF, a), false);
+		Fonts.draw(g, activeCount + " on", countX, cy - 4.5f, 12f, ColorUtil.multiplyAlpha(0xD4FFFFFF, a), false);
 
 		// Center: Liquid Glass Segmented Control with animated sliding specular glass pill
 		float stx = segTrackX();
@@ -378,7 +378,7 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 		g.pose().pushMatrix();
 		g.pose().translate(srx + 15f, sry + SEARCH_H * 0.5f);
 		g.pose().scale(0.74f, 0.74f);
-		Icons.search(g, 0f, 0f, ColorUtil.multiplyAlpha(searchFocused ? 0xE8FFFFFF : 0x9CFFFFFF, a));
+		Icons.search(g, 0f, 0f, ColorUtil.multiplyAlpha(searchFocused ? 0xF2FFFFFF : 0xB8FFFFFF, a));
 		g.pose().popMatrix();
 
 		boolean hasQuery = !search.isEmpty();
@@ -387,7 +387,7 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 		if (searchFocused && (System.currentTimeMillis() / 520L) % 2L == 0L) {
 			shown = search + "|";
 		}
-		int textColor = (!hasQuery && !searchFocused) ? 0x9CFFFFFF : 0xFFFFFFFF;
+		int textColor = (!hasQuery && !searchFocused) ? 0xB8FFFFFF : 0xFFFFFFFF;
 		Fonts.draw(g, Fonts.trim(shown, 12.5f, false, textMaxW), srx + 27f, sry + (SEARCH_H - 12.5f) * 0.5f - 0.8f,
 				12.5f, ColorUtil.multiplyAlpha(textColor, a), false);
 
@@ -542,7 +542,7 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 		float fy = footerY();
 		Fonts.draw(g, Lang.t("LMB toggle  \u00B7  RMB settings  \u00B7  Drag header"),
 				winX + 26f, fy + (FOOTER_H - 11.5f) * 0.5f - 0.6f, 11.5f,
-				ColorUtil.multiplyAlpha(0xAEFFFFFF, a), false);
+				ColorUtil.multiplyAlpha(0xCCFFFFFF, a), false);
 
 		float sbx = saveBtnX();
 		float sby = saveBtnY();
