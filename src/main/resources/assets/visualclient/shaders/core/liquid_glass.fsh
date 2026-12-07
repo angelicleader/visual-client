@@ -13,7 +13,7 @@ layout(std140) uniform DynamicTransforms {
 layout(location = 0) in vec4 vertexColor;
 layout(location = 1) in vec2 localPos;
 layout(location = 2) flat in vec2 halfSize;
-layout(location = 3) flat in vec3 params;
+layout(location = 3) flat in vec4 params;
 layout(location = 4) in vec2 screenUv;
 
 layout(location = 0) out vec4 fragColor;
@@ -85,7 +85,14 @@ void main() {
     float brightBoost = smoothstep(0.65, 0.95, luma);
     float tintLuma = dot(vertexColor.rgb, vec3(0.2126, 0.7152, 0.0722));
     float adaptiveRange = mix(0.16, 0.04, smoothstep(0.30, 0.75, tintLuma));
-    float tintOpacity = baseTint + brightBoost * adaptiveRange;
+    float userOpacity = params.w;
+    float tintOpacity;
+    if (userOpacity >= 0.0) {
+        float skyLift = brightBoost * adaptiveRange * smoothstep(0.0, 0.25, userOpacity);
+        tintOpacity = clamp(userOpacity + skyLift, 0.0, 0.95);
+    } else {
+        tintOpacity = baseTint + brightBoost * adaptiveRange;
+    }
     vec3 glass = mix(vibrantScene, vertexColor.rgb, tintOpacity);
 
     // Subtle overhead studio-light curvature across the glass surface

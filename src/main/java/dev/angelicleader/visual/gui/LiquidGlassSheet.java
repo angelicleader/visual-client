@@ -188,6 +188,16 @@ public final class LiquidGlassSheet {
 		}
 		if (module instanceof ClientSettings cs) {
 			addRow(out, cs.liquidGlassGui, contentW);
+			if (cs.liquidGlassHud.isVisible()) {
+				addRow(out, cs.liquidGlassHud, contentW);
+			}
+			if (cs.glassOpacity.isVisible()) {
+				addRow(out, cs.glassOpacity, contentW);
+			}
+			if (cs.glassBlur.isVisible()) {
+				addRow(out, cs.glassBlur, contentW);
+			}
+			out.add(new Row(null, 14f, false));
 			addRow(out, cs.uiScale, contentW);
 			addRow(out, cs.accent, contentW);
 			addRow(out, cs.clientColor, contentW);

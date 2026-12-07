@@ -24,6 +24,9 @@ public class ClientSettings extends Module {
 	public final BoolSetting toggleNotifications = add(new BoolSetting("Toggle Notifications", true));
 	public final BoolSetting preferVulkan = add(new BoolSetting("Prefer Vulkan", true));
 	public final BoolSetting liquidGlassGui = add(new BoolSetting("Liquid Glass", false));
+	public final BoolSetting liquidGlassHud = add(new BoolSetting("Glass HUD", true).visibleWhen(liquidGlassGui::isEnabled));
+	public final NumberSetting glassOpacity = add(new NumberSetting("Glass Opacity", 32, 0, 90, 2, "%").visibleWhen(liquidGlassGui::isEnabled));
+	public final NumberSetting glassBlur = add(new NumberSetting("Glass Blur", 75, 0, 100, 5, "%").visibleWhen(liquidGlassGui::isEnabled));
 
 	public ClientSettings() {
 		super("Client", "Accent colour, UI scale, blur and graphics backend", Category.UTILITIES);

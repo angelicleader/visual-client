@@ -68,6 +68,11 @@ class LiquidGlassTest {
 				assertTrue(descriptorNames(gfRef).contains("DynamicTransforms"));
 				assertTrue(descriptorNames(gvRef).contains("Projection"));
 			}
+			String copyFsh = readShader("assets/visualclient/shaders/core/kawase_copy.fsh");
+			try (SPIRVModule cf = compileWithShaderC("visualclient:core/kawase_copy.fsh", copyFsh, ShaderType.FRAGMENT, target[0], target[1], zeroToOne)) {
+				assertValidSpirv(cf.spv());
+				assertTrue(descriptorNames(cf.reflect()).contains("InSampler"));
+			}
 		}
 	}
 
@@ -92,6 +97,22 @@ class LiquidGlassTest {
 		assertEquals(255, LiquidGlassMath.packSpecular(1f));
 		assertEquals(255, LiquidGlassMath.packSpecular(1.5f));
 		assertEquals(220f / 256f, LiquidGlassMath.unpackSpecular(220), 1e-6f);
+
+		// UV1.y combined specular + user opacity encoding and blur levels
+		int packed0 = LiquidGlassMath.packSpecularAndOpacity(220f / 256f, 0f);
+		assertEquals(220f / 256f, LiquidGlassMath.unpackSpecular(packed0), 1e-6f);
+		assertEquals(0f, LiquidGlassMath.unpackOpacity(packed0), 1e-6f);
+		int packed32 = LiquidGlassMath.packSpecularAndOpacity(150f / 256f, 0.32f);
+		assertEquals(150f / 256f, LiquidGlassMath.unpackSpecular(packed32), 1e-6f);
+		assertEquals(0.32f, LiquidGlassMath.unpackOpacity(packed32), 1e-6f);
+		assertEquals(-1f, LiquidGlassMath.unpackOpacity(220), 1e-6f);
+		assertEquals(0f, LiquidGlassMath.resolveTintOpacity(0.95f, 0.09f, 0f), 1e-6f);
+		assertTrue(LiquidGlassMath.resolveTintOpacity(0.50f, 0.09f, 0.80f) >= 0.80f);
+		assertEquals(0, LiquidGlassMath.blurLevels(0f));
+		assertEquals(1, LiquidGlassMath.blurLevels(0.25f));
+		assertEquals(2, LiquidGlassMath.blurLevels(0.50f));
+		assertEquals(3, LiquidGlassMath.blurLevels(0.75f));
+		assertEquals(4, LiquidGlassMath.blurLevels(1.0f));
 
 		// Vertex color packs tint RGB with overall fade alpha
 		assertEquals(0xFF131823, LiquidGlassMath.packGlassVertexColor(0x00131823, 1f));

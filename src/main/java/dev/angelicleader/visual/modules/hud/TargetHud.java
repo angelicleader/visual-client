@@ -90,7 +90,7 @@ public class TargetHud extends HudModule {
 		g.pose().translate(-W / 2f, -H / 2f);
 
 		// card
-		if (blur.isEnabled()) {
+		if (blur.isEnabled() || Theme.liquidGlassHud()) {
 			HudStyle.card(g, 0, 0, W, H, 10, a);
 		} else {
 			Render2D.shadow(g, 0, 3, W, H, 10, 12, ColorUtil.multiplyAlpha(Theme.SHADOW, a));

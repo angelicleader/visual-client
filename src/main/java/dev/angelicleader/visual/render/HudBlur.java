@@ -25,9 +25,11 @@ import java.util.OptionalDouble;
  * without a blurred card.
  */
 public final class HudBlur {
-	private static final int LEVELS = 3;
-	private static final TextureTarget[] targets = new TextureTarget[LEVELS];
+	private static final int MAX_LEVELS = 4;
+	private static final TextureTarget[] targets = new TextureTarget[MAX_LEVELS];
+	private static TextureTarget sharpTarget;
 	private static boolean requested;
+	private static int requestedLevels = 3;
 	private static boolean failed;
 	private static int processedFrames;
 
@@ -44,7 +46,20 @@ public final class HudBlur {
 			if (main == null || main.width <= 0 || main.height <= 0) {
 				return null;
 			}
-			for (int i = 0; i < LEVELS; i++) {
+			int levels = dev.angelicleader.visual.gui.Theme.liquidGlass()
+					? LiquidGlassMath.blurLevels(dev.angelicleader.visual.gui.Theme.glassBlur())
+					: 3;
+			if (levels == 0) {
+				if (sharpTarget == null) {
+					sharpTarget = new TextureTarget("Visual HUD sharp", main.width, main.height, GpuFormat.RGBA8_UNORM, null);
+				} else if (sharpTarget.width != main.width || sharpTarget.height != main.height) {
+					sharpTarget.resize(main.width, main.height);
+				}
+				requested = true;
+				requestedLevels = 0;
+				return sharpTarget.getColorTextureView();
+			}
+			for (int i = 0; i < levels; i++) {
 				int w = Math.max(1, main.width >> (i + 1));
 				int h = Math.max(1, main.height >> (i + 1));
 				if (targets[i] == null) {
@@ -54,6 +69,7 @@ public final class HudBlur {
 				}
 			}
 			requested = true;
+			requestedLevels = levels;
 			return targets[0].getColorTextureView();
 		} catch (RuntimeException e) {
 			failed = true;
@@ -74,15 +90,26 @@ public final class HudBlur {
 		}
 		requested = false;
 		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
-		if (main == null || main.getColorTextureView() == null || targets[LEVELS - 1] == null) {
+		if (main == null || main.getColorTextureView() == null) {
+			return;
+		}
+		int levels = requestedLevels;
+		if (levels == 0) {
+			if (sharpTarget != null) {
+				pass(VcPipelines.KAWASE_COPY, main.getColorTextureView(), sharpTarget);
+				processedFrames++;
+			}
+			return;
+		}
+		if (targets[levels - 1] == null) {
 			return;
 		}
 		GpuTextureView src = main.getColorTextureView();
-		for (int i = 0; i < LEVELS; i++) {
+		for (int i = 0; i < levels; i++) {
 			pass(VcPipelines.KAWASE_DOWN, src, targets[i]);
 			src = targets[i].getColorTextureView();
 		}
-		for (int i = LEVELS - 2; i >= 0; i--) {
+		for (int i = levels - 2; i >= 0; i--) {
 			pass(VcPipelines.KAWASE_UP, targets[i + 1].getColorTextureView(), targets[i]);
 		}
 		processedFrames++;

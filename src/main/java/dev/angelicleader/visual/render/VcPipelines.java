@@ -53,7 +53,8 @@ public final class VcPipelines {
 					.withVertexBinding(0, ROUNDED_RECT_FORMAT)
 					.build());
 
-	/** Dual-Kawase down / up sampling passes (fullscreen triangle, InSampler = previous level). */
+	/** Dual-Kawase down / up sampling and sharp copy passes (fullscreen triangle, InSampler = previous level). */
+	public static final RenderPipeline KAWASE_COPY = fullscreen("kawase_copy");
 	public static final RenderPipeline KAWASE_DOWN = fullscreen("kawase_down");
 	public static final RenderPipeline KAWASE_UP = fullscreen("kawase_up");
 

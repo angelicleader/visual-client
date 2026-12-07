@@ -5,7 +5,6 @@ import dev.angelicleader.visual.VisualClient;
 import dev.angelicleader.visual.module.Category;
 import dev.angelicleader.visual.module.Module;
 import dev.angelicleader.visual.modules.client.ClientSettings;
-import dev.angelicleader.visual.notification.Notification;
 import dev.angelicleader.visual.render.Fonts;
 import dev.angelicleader.visual.render.LiquidGlass;
 import dev.angelicleader.visual.render.Render2D;
@@ -39,10 +38,9 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 	public static final float RADIUS = 22f;
 
 	private static final float TOP_H = 62f;
-	private static final float FOOTER_H = 38f;
 	private static final float PAD_X = 24f;
-	private static final float GRID_TOP_PAD = 12f;
-	private static final float GRID_BOTTOM_PAD = 12f;
+	private static final float GRID_TOP_PAD = 14f;
+	private static final float GRID_BOTTOM_PAD = 18f;
 	private static final float GUTTER = 14f;
 	private static final float CARD_H = 54f;
 	private static final float ROW_GAP = 10f;
@@ -56,8 +54,6 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 	private static final float SEARCH_W = 172f;
 	private static final float SEARCH_H = 32f;
 	private static final float ICON_BTN = 32f;
-	private static final float SAVE_W = 64f;
-	private static final float SAVE_H = 24f;
 	private static final float REFERENCE_UI_SCALE = 1.2f;
 
 	private static float winX = Float.NaN;
@@ -269,7 +265,7 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 	}
 
 	private float bodyH() {
-		return H - TOP_H - FOOTER_H;
+		return H - TOP_H;
 	}
 
 	private float colW() {
@@ -292,18 +288,6 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 		return cardToggleX(cardX) - 24f;
 	}
 
-	private float footerY() {
-		return winY + H - FOOTER_H;
-	}
-
-	private float saveBtnX() {
-		return winX + W - 24f - SAVE_W;
-	}
-
-	private float saveBtnY() {
-		return footerY() + (FOOTER_H - SAVE_H) * 0.5f;
-	}
-
 	private float maxScroll(int count) {
 		int rows = (count + 1) / 2;
 		if (rows == 0) {
@@ -324,21 +308,14 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 		LiquidGlass.divider(g, winX + 18f, winY + TOP_H, W - 36f, a);
 
 		drawModuleGrid(g, mx, my, a, sheetBlocking);
-
-		LiquidGlass.divider(g, winX + 18f, footerY(), W - 36f, a);
-		drawFooter(g, mx, my, a, sheetBlocking);
 	}
 
 	private void drawTopBar(GuiGraphicsExtractor g, float mx, float my, float a, boolean blocked) {
 		float cy = winY + TOP_H * 0.5f;
 
-		// Left: crisp minimal title + quiet active module count
+		// Left: crisp minimal title
 		float titleX = winX + 26f;
-		String title = VisualClient.NAME;
-		Fonts.draw(g, title, titleX, cy - 9.2f, 17f, ColorUtil.multiplyAlpha(0xFFFFFFFF, a), true);
-		int activeCount = countActiveModules(VisualClient.get().modules().getModules());
-		float countX = titleX + Fonts.width(title, 17f, true) + 10f;
-		Fonts.draw(g, activeCount + " on", countX, cy - 4.5f, 12f, ColorUtil.multiplyAlpha(0xD4FFFFFF, a), false);
+		Fonts.draw(g, VisualClient.NAME, titleX, cy - 9.2f, 17f, ColorUtil.multiplyAlpha(0xFFFFFFFF, a), true);
 
 		// Center: Liquid Glass Segmented Control with animated sliding specular glass pill
 		float stx = segTrackX();
@@ -538,22 +515,6 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 				ColorUtil.multiplyAlpha(ColorUtil.lerp(0xEAFFFFFF, 0xFFFFFFFF, progress), alpha));
 	}
 
-	private void drawFooter(GuiGraphicsExtractor g, float mx, float my, float a, boolean blocked) {
-		float fy = footerY();
-		Fonts.draw(g, Lang.t("LMB toggle  \u00B7  RMB settings  \u00B7  Drag header"),
-				winX + 26f, fy + (FOOTER_H - 11.5f) * 0.5f - 0.6f, 11.5f,
-				ColorUtil.multiplyAlpha(0xCCFFFFFF, a), false);
-
-		float sbx = saveBtnX();
-		float sby = saveBtnY();
-		boolean saveHover = !blocked && inside(mx, my, sbx, sby, SAVE_W, SAVE_H);
-		float sh = hover("btn-save", saveHover);
-		int pillTint = ColorUtil.lerp(0xFF232C3F, 0xFF3B4A66, sh);
-		LiquidGlass.pill(g, sbx, sby, SAVE_W, SAVE_H, SAVE_H * 0.5f, pillTint, a * (0.76f + 0.22f * sh));
-		Fonts.drawCentered(g, Lang.t("Save"), sbx + SAVE_W * 0.5f, sby + (SAVE_H - 12f) * 0.5f - 0.8f, 12f,
-				ColorUtil.multiplyAlpha(ColorUtil.lerp(0xE8FFFFFF, 0xFFFFFFFF, sh), a), false);
-	}
-
 	List<Module> visibleModules() {
 		return filterModules(VisualClient.get().modules().getModules(), tab, search);
 	}
@@ -641,14 +602,6 @@ public class LiquidGlassScreen extends Screen implements LiquidGlassSheet.Host {
 				} else {
 					sheet.open(VisualClient.get().modules().get(ClientSettings.class));
 				}
-				return true;
-			}
-
-			// Save button in footer
-			if (inside(mx, my, saveBtnX(), saveBtnY(), SAVE_W, SAVE_H)) {
-				VisualClient.get().saveConfig();
-				VisualClient.get().notifications().push(
-						Lang.t("Config"), Lang.t("Saved"), Notification.Type.SUCCESS, 2400);
 				return true;
 			}
 		}

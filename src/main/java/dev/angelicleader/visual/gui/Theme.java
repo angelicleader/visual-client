@@ -91,4 +91,40 @@ public final class Theme {
 		ClientSettings cs = settings();
 		return cs.clientColor.argb() | 0xFF000000;
 	}
+
+	public static boolean liquidGlass() {
+		VisualClient vc = VisualClient.get();
+		if (vc == null) {
+			return false;
+		}
+		ClientSettings cs = vc.modules().get(ClientSettings.class);
+		return cs != null && cs.liquidGlassGui.isEnabled();
+	}
+
+	public static boolean liquidGlassHud() {
+		VisualClient vc = VisualClient.get();
+		if (vc == null) {
+			return false;
+		}
+		ClientSettings cs = vc.modules().get(ClientSettings.class);
+		return cs != null && cs.liquidGlassGui.isEnabled() && cs.liquidGlassHud.isEnabled();
+	}
+
+	public static float glassOpacity() {
+		VisualClient vc = VisualClient.get();
+		if (vc == null) {
+			return 0.32f;
+		}
+		ClientSettings cs = vc.modules().get(ClientSettings.class);
+		return cs != null ? cs.glassOpacity.floatValue() / 100f : 0.32f;
+	}
+
+	public static float glassBlur() {
+		VisualClient vc = VisualClient.get();
+		if (vc == null) {
+			return 0.75f;
+		}
+		ClientSettings cs = vc.modules().get(ClientSettings.class);
+		return cs != null ? cs.glassBlur.floatValue() / 100f : 0.75f;
+	}
 }

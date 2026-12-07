@@ -23,7 +23,7 @@ layout(location = 5) in float LineWidth;  // corner radius (GUI units)
 layout(location = 0) out vec4 vertexColor;
 layout(location = 1) out vec2 localPos;
 layout(location = 2) flat out vec2 halfSize;
-layout(location = 3) flat out vec3 params;
+layout(location = 3) flat out vec4 params;
 layout(location = 4) out vec2 screenUv;
 
 void main() {
@@ -34,5 +34,8 @@ void main() {
     vertexColor = Color;
     localPos = UV0;
     halfSize = UV3;
-    params = vec3(LineWidth, float(UV1.x) / 16.0, float(UV1.y) / 256.0);
+    int specByte = UV1.y & 255;
+    int opCode = (UV1.y >> 8) & 127;
+    float userOpacity = opCode > 0 ? float(opCode - 1) / 100.0 : -1.0;
+    params = vec4(LineWidth, float(UV1.x) / 16.0, float(specByte) / 256.0, userOpacity);
 }

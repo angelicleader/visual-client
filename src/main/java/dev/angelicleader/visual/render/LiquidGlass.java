@@ -62,9 +62,10 @@ public final class LiquidGlass {
 		float b = LiquidGlassMath.clampBevel(bevel, hw, hh);
 		float spec = LiquidGlassMath.clamp01(specular);
 
+		float userOpacity = dev.angelicleader.visual.gui.Theme.glassOpacity();
 		GpuTextureView view = HudBlur.request();
 		if (view == null) {
-			drawFallback(g, x, y, w, h, r, spec, tintColor, a);
+			drawFallback(g, x, y, w, h, r, spec, tintColor, userOpacity, a);
 			return false;
 		}
 
@@ -72,11 +73,25 @@ public final class LiquidGlass {
 		GlassRenderState state = GlassRenderState.create(
 				TextureSetup.singleTexture(view, HudBlur.sampler()),
 				new Matrix3x2f(g.pose()),
-				x, y, w, h, r, b, spec, vertexColor, g.scissorStack.peek());
+				x, y, w, h, r, b, spec, userOpacity, vertexColor, g.scissorStack.peek());
 		if (state.bounds() != null) {
 			g.guiRenderState.addGuiElement(state);
 		}
 		return true;
+	}
+
+	/**
+	 * Liquid Glass HUD card: soft ambient drop shadow + refractive frosted glass tailored for compact HUD panels.
+	 */
+	public static void hudCard(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, float alpha) {
+		float a = LiquidGlassMath.clamp01(alpha);
+		if (g == null || w <= 0f || h <= 0f || a <= 0.001f) {
+			return;
+		}
+		float minDim = Math.min(w, h);
+		float bevel = Math.min(10f, minDim * 0.35f);
+		Render2D.shadow(g, x, y + 3f, w, h, radius, 12f, ColorUtil.multiplyAlpha(0x30000000, a));
+		glass(g, x, y, w, h, radius, bevel, 200f / 256f, SHELL_TINT, a);
 	}
 
 	/**
@@ -142,8 +157,9 @@ public final class LiquidGlass {
 	}
 
 	private static void drawFallback(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius,
-			float specular, int tintColor, float alpha) {
-		int fill = ColorUtil.withAlpha(tintColor, Math.round(alpha * 0.78f * 255f));
+			float specular, int tintColor, float userOpacity, float alpha) {
+		float fillAlpha = LiquidGlassMath.clamp(0.18f + userOpacity * 0.82f, 0.12f, 0.95f);
+		int fill = ColorUtil.withAlpha(tintColor, Math.round(alpha * fillAlpha * 255f));
 		Render2D.rect(g, x, y, w, h, radius, fill);
 
 		int topSheen = ColorUtil.withAlpha(SPECULAR_WHITE, Math.round(alpha * (0.04f + 0.06f * specular) * 255f));
@@ -166,7 +182,7 @@ public final class LiquidGlass {
 		private static final float PAD = 1f;
 
 		static GlassRenderState create(TextureSetup texture, Matrix3x2fc pose, float x, float y, float w, float h,
-				float radius, float bevel, float specular, int color, @Nullable ScreenRectangle scissor) {
+				float radius, float bevel, float specular, float userOpacity, int color, @Nullable ScreenRectangle scissor) {
 			int bx0 = (int) Math.floor(x - PAD);
 			int by0 = (int) Math.floor(y - PAD);
 			int bx1 = (int) Math.ceil(x + w + PAD);
@@ -177,7 +193,7 @@ public final class LiquidGlass {
 			return new GlassRenderState(
 					pose, x, y, w, h, radius,
 					LiquidGlassMath.packBevel(bevel),
-					LiquidGlassMath.packSpecular(specular),
+					LiquidGlassMath.packSpecularAndOpacity(specular, userOpacity),
 					color, texture, scissor, bounds);
 		}
 

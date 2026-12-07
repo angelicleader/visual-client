@@ -80,7 +80,41 @@ public final class LiquidGlassMath {
 	}
 
 	public static float unpackSpecular(int packed) {
-		return Math.min(MAX_SPECULAR_PACKED, Math.max(0, packed)) / 256f;
+		return Math.min(MAX_SPECULAR_PACKED, Math.max(0, packed & 255)) / 256f;
+	}
+
+	/**
+	 * Packs specular strength ({@code 0..1}, low byte) and user glass opacity ({@code 0..1}, high bits 8..14 as
+	 * {@code round(opacity * 100) + 1}, where 0 means legacy adaptive default) into {@code UV1.y}.
+	 */
+	public static int packSpecularAndOpacity(float strength, float userOpacity) {
+		int spec = packSpecular(strength);
+		int opCode = Math.round(clamp01(userOpacity) * 100f) + 1;
+		return (opCode << 8) | spec;
+	}
+
+	/** Unpacks user opacity encoded in {@code UV1.y}, or {@code -1f} when using legacy default mode. */
+	public static float unpackOpacity(int packed) {
+		int code = (packed >> 8) & 127;
+		return code > 0 ? (code - 1) / 100f : -1f;
+	}
+
+	/** Maps {@code Glass Blur} strength ({@code 0..1}) to Kawase pyramid depth ({@code 0 = sharp copy, 1..4 = deeper blur}). */
+	public static int blurLevels(float blurStrength) {
+		float b = clamp01(blurStrength);
+		if (b <= 0.01f) {
+			return 0;
+		}
+		if (b <= 0.25f) {
+			return 1;
+		}
+		if (b <= 0.50f) {
+			return 2;
+		}
+		if (b <= 0.75f) {
+			return 3;
+		}
+		return 4;
 	}
 
 	/** Packs the vertex colour attribute: tint RGB paired with the overall fade alpha {@code [0..1]}. */
@@ -160,11 +194,20 @@ public final class LiquidGlassMath {
 
 	/** Adaptive frosted tint opacity matching {@code liquid_glass.fsh} (0.28..0.36 normally, up to 0.52 over bright sky). */
 	public static float adaptiveTintOpacity(float sceneLuma, float tintLuma) {
+		return resolveTintOpacity(sceneLuma, tintLuma, -1f);
+	}
+
+	/** Tint opacity with optional user override ({@code 0..1}); {@code < 0} uses legacy adaptive default. */
+	public static float resolveTintOpacity(float sceneLuma, float tintLuma, float userOpacity) {
 		float luma = clamp01(sceneLuma);
 		float tLuma = clamp01(tintLuma);
 		float baseTint = lerp(0.28f, 0.36f, smoothstep(0.20f, 0.65f, luma));
 		float brightBoost = smoothstep(0.65f, 0.95f, luma);
 		float adaptiveRange = lerp(0.16f, 0.04f, smoothstep(0.30f, 0.75f, tLuma));
+		if (userOpacity >= 0f) {
+			float skyLift = brightBoost * adaptiveRange * smoothstep(0f, 0.25f, userOpacity);
+			return clamp(userOpacity + skyLift, 0f, 0.95f);
+		}
 		return baseTint + brightBoost * adaptiveRange;
 	}
 
