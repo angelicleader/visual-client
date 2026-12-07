@@ -2,9 +2,13 @@ package dev.angelicleader.visual.mixin.visuals;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.angelicleader.visual.modules.ModuleHooks;
+import dev.angelicleader.visual.modules.VisualsUtilBatch;
+import dev.angelicleader.visual.modules.VisualsWorldBatch;
 import dev.angelicleader.visual.modules.visuals.BlockOverlay;
 import dev.angelicleader.visual.modules.visuals.ChinaHat;
 import dev.angelicleader.visual.modules.visuals.Trails;
+import dev.angelicleader.visual.modules.visuals.Visuals3dBatch;
+import dev.angelicleader.visual.modules.visuals.VisualsFxBatch;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
@@ -45,5 +49,9 @@ public abstract class LevelRendererMixin {
 		if (trails != null) {
 			trails.submit(collector, levelState.cameraRenderState);
 		}
+		Visuals3dBatch.submitWorld(collector, levelState.cameraRenderState);
+		VisualsFxBatch.submitWorld(collector, levelState.cameraRenderState);
+		VisualsUtilBatch.submitWorld(collector, levelState.cameraRenderState);
+		VisualsWorldBatch.submitWorld(collector, levelState.cameraRenderState);
 	}
 }

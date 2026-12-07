@@ -9,6 +9,8 @@ import dev.angelicleader.visual.hud.HudRenderer;
 import dev.angelicleader.visual.hud.TargetTracker;
 import dev.angelicleader.visual.module.Module;
 import dev.angelicleader.visual.module.ModuleManager;
+import dev.angelicleader.visual.modules.VisualsUtilBatch;
+import dev.angelicleader.visual.modules.VisualsWorldBatch;
 import dev.angelicleader.visual.modules.client.ClientSettings;
 import dev.angelicleader.visual.modules.client.NameProtect;
 import dev.angelicleader.visual.modules.hud.ArmorHud;
@@ -21,6 +23,8 @@ import dev.angelicleader.visual.modules.hud.PotionHud;
 import dev.angelicleader.visual.modules.hud.TargetHud;
 import dev.angelicleader.visual.modules.hud.Watermark;
 import dev.angelicleader.visual.modules.visuals.Crosshair;
+import dev.angelicleader.visual.modules.visuals.Visuals3dBatch;
+import dev.angelicleader.visual.modules.visuals.VisualsFxBatch;
 import dev.angelicleader.visual.notification.Notification;
 import dev.angelicleader.visual.notification.NotificationManager;
 import dev.angelicleader.visual.render.VcPipelines;
@@ -133,6 +137,7 @@ public final class VisualClient implements ClientModInitializer {
 				vanilla.extractRenderState(g, delta);
 			}
 		});
+		HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, id("visuals_overlay"), VisualsUtilBatch::renderOverlay);
 
 		ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
@@ -141,6 +146,10 @@ public final class VisualClient implements ClientModInitializer {
 			}
 			return InteractionResult.PASS;
 		});
+		Visuals3dBatch.initEvents(modules);
+		VisualsFxBatch.initEvents(modules);
+		VisualsUtilBatch.initEvents(modules);
+		VisualsWorldBatch.initEvents(modules);
 		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> LOGGER.info("[Visual] Render backend: {}", backendName()));
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> saveConfig());
 	}

@@ -27,7 +27,18 @@
 		"utilities.FramerateLimitTrackerMixin",
 		"utilities.ToastManagerMixin",
 		"utilities.FreeLookCameraMixin",
-		"utilities.FreeLookMouseMixin"
+		"utilities.FreeLookMouseMixin",
+		"extra.CameraTweaksMixin",
+		"extra.CustomFovMixin",
+		"extra.LowShieldMixin",
+		"world.SkyColorMixin",
+		"world.CloudTweaksMixin",
+		"world.SmoothCameraMouseMixin",
+		"world.EntityScaleMixin",
+		"world.FlatItemsMixin",
+		"world.ItemSwayMixin",
+		"world.SoundMufflerMixin",
+		"world.ScreenshotPlusMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

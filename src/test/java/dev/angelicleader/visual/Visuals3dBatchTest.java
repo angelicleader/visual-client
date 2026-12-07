@@ -35,12 +35,13 @@ class Visuals3dBatchTest {
 
 	@Test
 	void registersAllTenModulesDisabledByDefaultAndCompatibleWithExistingModules() {
+		ModuleManager batchOnly = new ModuleManager();
+		Visuals3dBatch.registerAll(batchOnly);
+		assertEquals(10, batchOnly.getModules().size());
+
 		ModuleManager mm = new ModuleManager();
 		VisualModules.registerAll(mm);
-		int existingCount = mm.getModules().size();
-
-		Visuals3dBatch.registerAll(mm);
-		assertEquals(existingCount + 10, mm.getModules().size());
+		assertTrue(mm.getModules().size() >= 28);
 
 		List<String> expectedNames = List.of(
 				"Jump Circles",

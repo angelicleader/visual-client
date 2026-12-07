@@ -17,9 +17,11 @@ import dev.angelicleader.visual.modules.visuals.NoFluid;
 import dev.angelicleader.visual.modules.visuals.RenderTweaks;
 import dev.angelicleader.visual.modules.visuals.SelfNametag;
 import dev.angelicleader.visual.modules.visuals.Trails;
+import dev.angelicleader.visual.modules.visuals.Visuals3dBatch;
+import dev.angelicleader.visual.modules.visuals.VisualsFxBatch;
 import dev.angelicleader.visual.modules.visuals.Zoom;
 
-/** Registers the v0.2 Visuals and Utilities modules (kept here so VisualClient only needs one line). */
+/** Registers the Visuals and Utilities modules (kept here so VisualClient only needs one line). */
 public final class VisualModules {
 	private VisualModules() {
 	}
@@ -43,5 +45,9 @@ public final class VisualModules {
 		modules.register(new Optimization());
 		modules.register(new HideToasts());
 		modules.register(new dev.angelicleader.visual.modules.utilities.FreeLook());
+		Visuals3dBatch.registerAll(modules);
+		VisualsFxBatch.registerAll(modules);
+		VisualsUtilBatch.registerAll(modules);
+		VisualsWorldBatch.registerAll(modules);
 	}
 }
