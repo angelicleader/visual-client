@@ -5,6 +5,7 @@
 	"name": "Visual Client gametest",
 	"environment": "client",
 	"entrypoints": {
+		"client": ["dev.angelicleader.visual.test.GameTestAudio"],
 		"fabric-client-gametest": ["dev.angelicleader.visual.test.VisualClientGameTest", "dev.angelicleader.visual.test.VisualModulesGameTest"]
 	},
 	"depends": {

@@ -109,14 +109,32 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 		float vw = width / s;
 		float vh = height / s;
 		float totalH = totalHeight();
-		if (Float.isNaN(winX) || winX < -W + 80 || winX > vw - 80 || winY < 0 || winY > vh - 60
-				|| winX + W > vw + 1 || winY + totalH > vh + 1) {
+		if (Float.isNaN(winX) || Float.isNaN(winY)) {
 			winX = (vw - W) / 2f;
 			winY = Math.max(12, (vh - totalH) / 2f);
+		} else {
+			winX = clampWindowX(winX, vw);
+			winY = clampWindowY(winY, vh);
 		}
 		open.snapTo(0);
 		open.animateTo(1);
 		scroll = scrollTarget = scrollByTab.getOrDefault(tab, 0f);
+	}
+
+	static float clampWindowX(float x, float viewW) {
+		return Math.max(-W + 80, Math.min(Math.max(-W + 80, viewW - 80), x));
+	}
+
+	static float clampWindowY(float y, float viewH) {
+		return Math.max(0, Math.min(Math.max(0, viewH - 60), y));
+	}
+
+	static boolean isLeftClick(int button) {
+		return button == InputConstants.MOUSE_BUTTON_LEFT;
+	}
+
+	static boolean isRightClick(int button) {
+		return button == InputConstants.MOUSE_BUTTON_RIGHT;
 	}
 
 	float vx(double mouseX) {
@@ -327,15 +345,12 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 		List<Module> mods = visibleModules();
 		float bodyY = bodyY();
 		float bodyH = bodyH();
-		int rows = (mods.size() + 1) / 2;
-		// the list scrolls under the dock: last row must clear it
-		float contentH = 10 + rows * (CARD_H + ROW_GAP) - ROW_GAP + DOCK_OVERLAP + 14;
-		float maxScroll = Math.max(0, contentH - bodyH);
+		float maxScroll = maxScroll(mods.size());
 		scrollTarget = Math.max(0, Math.min(maxScroll, scrollTarget));
 		scroll = Math.max(0, Math.min(maxScroll, scroll));
 		// the scissor rectangle is transformed by the current pose, so it takes layout coordinates
 		g.enableScissor((int) Math.floor(x), (int) Math.floor(bodyY), (int) Math.ceil(x + W), (int) Math.ceil(bodyY + bodyH));
-		boolean blockHover = settingsPanel.isOpen();
+		boolean blockHover = settingsPanel.isOpen() || inside(mx, my, dockX(), dockY(), dockW(), DOCK_BTN + DOCK_PAD * 2);
 		for (int i = 0; i < mods.size(); i++) {
 			float cx = cardX(i);
 			float cy = cardY(i);
@@ -476,55 +491,82 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 		return H;
 	}
 
+	@Override
+	public float viewW() {
+		return width / scale();
+	}
+
+	@Override
+	public float viewH() {
+		return height / scale();
+	}
+
 	float winY() {
 		return winY;
+	}
+
+	private float maxScroll(int moduleCount) {
+		int rows = (moduleCount + 1) / 2;
+		if (rows == 0) {
+			return 0;
+		}
+		// the list scrolls under the dock: last row must clear it
+		float contentH = 10 + rows * (CARD_H + ROW_GAP) - ROW_GAP + DOCK_OVERLAP + 14;
+		return Math.max(0, contentH - bodyH());
 	}
 
 	// ---- input ----
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (closing) {
+			return true;
+		}
 		float mx = vx(event.x());
 		float my = vy(event.y());
 		int button = event.button();
+		boolean left = isLeftClick(button);
+		boolean right = isRightClick(button);
 		if (settingsPanel.isOpen()) {
 			if (settingsPanel.mouseClicked(mx, my, button)) {
 				return true;
 			}
-			int dock = dockButtonAt(mx, my);
-			if (dock >= 0) {
-				return clickDock(dock);
+			if (left) {
+				int dock = dockButtonAt(mx, my);
+				if (dock >= 0) {
+					return clickDock(dock);
+				}
 			}
 			settingsPanel.close();
 			return true;
 		}
 		float iy = rightIconsCenterY();
-		int dockHit = dockButtonAt(mx, my);
-		if (dockHit >= 0) {
-			return clickDock(dockHit);
-		}
-		if (inside(mx, my, searchCX() - 14, iy - 16, 28, 32) || searchAnim.getFloat() > 0.5f
-				&& inside(mx, my, searchFieldX(), iy - 16, SEARCH_W, 32)) {
-			searchFocused = true;
-			return true;
-		}
-		searchFocused = false;
-		float tx = tabsStartX();
-		for (Category c : Category.values()) {
-			float tw = tabWidth(c);
-			if (inside(mx, my, tx - 8, iy - 16, tw + 16, 32)) {
-				openTab(c);
+		if (left) {
+			int dockHit = dockButtonAt(mx, my);
+			if (dockHit >= 0) {
+				return clickDock(dockHit);
+			}
+			if (inside(mx, my, searchCX() - 14, iy - 16, 28, 32) || searchAnim.getFloat() > 0.5f
+					&& inside(mx, my, searchFieldX(), iy - 16, SEARCH_W, 32)) {
+				searchFocused = true;
 				return true;
 			}
-			tx += tw + TAB_GAP;
 		}
-		if (inside(mx, my, gearCX() - 14, iy - 14, 28, 28)) {
-			settingsPanel.open(VisualClient.get().modules().get(ClientSettings.class));
-			return true;
-		}
-		int dock = dockButtonAt(mx, my);
-		if (dock >= 0) {
-			return clickDock(dock);
+		searchFocused = false;
+		if (left) {
+			float tx = tabsStartX();
+			for (Category c : Category.values()) {
+				float tw = tabWidth(c);
+				if (inside(mx, my, tx - 8, iy - 16, tw + 16, 32)) {
+					openTab(c);
+					return true;
+				}
+				tx += tw + TAB_GAP;
+			}
+			if (inside(mx, my, gearCX() - 14, iy - 14, 28, 28)) {
+				settingsPanel.open(VisualClient.get().modules().get(ClientSettings.class));
+				return true;
+			}
 		}
 		List<Module> mods = visibleModules();
 		if (my >= bodyY() && my <= bodyY() + bodyH() && !inside(mx, my, dockX(), dockY(), dockW(), DOCK_BTN + DOCK_PAD * 2)) {
@@ -533,16 +575,17 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 				float cy = cardY(i);
 				if (inside(mx, my, cx, cy, colW(), CARD_H)) {
 					Module m = mods.get(i);
-					if (button == 1 || inside(mx, my, dotsCX(cx) - 12, cy, 24, CARD_H)) {
+					boolean onDots = inside(mx, my, dotsCX(cx) - 14, cy, 28, CARD_H);
+					if (right || (left && onDots)) {
 						settingsPanel.openAt(m, cx, cy, colW(), i % 2 == 0);
-					} else if (button == 0) {
+					} else if (left) {
 						m.toggle();
 					}
 					return true;
 				}
 			}
 		}
-		if (button == 0 && inside(mx, my, winX, winY, W, CARDS_TOP - 14)) {
+		if (left && inside(mx, my, winX, winY, W, CARDS_TOP - 14)) {
 			draggingWindow = true;
 			dragDX = mx - winX;
 			dragDY = my - winY;
@@ -577,12 +620,15 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (closing) {
+			return true;
+		}
 		float mx = vx(event.x());
 		float my = vy(event.y());
 		if (draggingWindow) {
 			float s = scale();
-			winX = Math.max(-W + 80, Math.min(width / s - 80, mx - dragDX));
-			winY = Math.max(0, Math.min(height / s - 40, my - dragDY));
+			winX = clampWindowX(mx - dragDX, width / s);
+			winY = Math.max(0, Math.min(Math.max(0, height / s - 40), my - dragDY));
 			return true;
 		}
 		settingsPanel.mouseDragged(mx, my);
@@ -591,11 +637,14 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 
 	@Override
 	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		if (closing) {
+			return true;
+		}
 		if (settingsPanel.isOpen()) {
 			settingsPanel.scroll(scrollY);
 			return true;
 		}
-		scrollTarget -= (float) scrollY * 40f;
+		scrollTarget = Math.max(0, Math.min(maxScroll(visibleModules().size()), scrollTarget - (float) scrollY * 40f));
 		return true;
 	}
 
@@ -682,7 +731,50 @@ public class ClickGuiScreen extends Screen implements SettingsPanel.Host {
 			return null;
 		}
 		float s = scale();
-		// x, y, w, h of the card and the toggle centre, all in GUI units (screen space, ignoring the open animation)
-		return new float[]{cardX(i) * s, cardY(i) * s, colW() * s, CARD_H * s, (toggleX(cardX(i)) + TOGGLE_W / 2f) * s, (cardY(i) + CARD_H / 2f) * s};
+		// x, y, w, h of the card, toggle centre (x, y), and "..." centre (x, y), all in GUI units
+		return new float[]{
+				cardX(i) * s, cardY(i) * s, colW() * s, CARD_H * s,
+				(toggleX(cardX(i)) + TOGGLE_W / 2f) * s, (cardY(i) + CARD_H / 2f) * s,
+				dotsCX(cardX(i)) * s, (cardY(i) + CARD_H / 2f) * s
+		};
+	}
+
+	/** Current window origin in layout units (used by in-game drag tests). */
+	public float[] windowPosLayout() {
+		return new float[]{winX, winY};
+	}
+
+	/** Empty spot on the ClickGUI header bar in GUI units for window drag testing. */
+	public float[] headerDragPointGui() {
+		float s = scale();
+		return new float[]{(winX + W * 0.55f) * s, (winY + 20f) * s};
+	}
+
+	/** Whether the settings popup is currently open (used by in-game tests). */
+	public boolean isSettingsOpen() {
+		return settingsPanel.isOpen();
+	}
+
+	/** Settings popup bounds {x, y, w, h, dragX, dragY} in GUI units, or null when closed. */
+	public float[] settingsBoundsGui() {
+		if (!settingsPanel.isOpen()) {
+			return null;
+		}
+		float s = scale();
+		float[] b = settingsPanel.boundsLayout();
+		return new float[]{b[0] * s, b[1] * s, b[2] * s, b[3] * s, b[4] * s, b[5] * s};
+	}
+
+	/** Bounds {x, y, w, h} in GUI units of a visible setting row inside the open settings popup, or null. */
+	public float[] settingRowBoundsGui(String settingName) {
+		if (!settingsPanel.isOpen()) {
+			return null;
+		}
+		float[] r = settingsPanel.rowBoundsLayout(settingName);
+		if (r == null) {
+			return null;
+		}
+		float s = scale();
+		return new float[]{r[0] * s, r[1] * s, r[2] * s, r[3] * s};
 	}
 }

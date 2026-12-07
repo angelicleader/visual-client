@@ -210,7 +210,9 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 	}
 
 	private boolean onGridSwitch(float mx, float my) {
-		return mx >= 24 && mx <= 24 + 200 && my >= 26 && my <= 58;
+		float gw = Fonts.width(Lang.t("Grid"), 12, false) + 34;
+		float fw = Fonts.width(Lang.t("Free"), 12, false) + 34;
+		return mx >= 24 && mx <= 24 + gw + fw + 8 && my >= 26 && my <= 58;
 	}
 
 	private @Nullable HudModule elementAt(float mx, float my) {
@@ -254,6 +256,8 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		boolean left = ClickGuiScreen.isLeftClick(event.button());
+		boolean right = ClickGuiScreen.isRightClick(event.button());
 		if (popup.isOpen()) {
 			float s = ClickGuiScreen.scale();
 			if (!popup.mouseClicked((float) event.x() / s, (float) event.y() / s, event.button())) {
@@ -263,27 +267,31 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 		}
 		float mx = (float) event.x() / k();
 		float my = (float) event.y() / k();
-		if (onGridSwitch(mx, my)) {
+		if (left && onGridSwitch(mx, my)) {
 			gridMode = !gridMode;
 			return true;
 		}
-		for (Module m : VisualClient.get().modules().getModules()) {
-			if (m instanceof HudModule hud && onLabelButton(hud, mx, my)) {
-				hud.toggle();
-				return true;
+		if (left) {
+			for (Module m : VisualClient.get().modules().getModules()) {
+				if (m instanceof HudModule hud && onLabelButton(hud, mx, my)) {
+					hud.toggle();
+					return true;
+				}
 			}
 		}
 		HudModule hud = elementAt(mx, my);
 		if (hud == null) {
 			return true;
 		}
-		if (event.button() == 1) {
+		if (right) {
 			openSettings(hud);
 			return true;
 		}
-		dragging = hud;
-		offX = mx - hud.getX(vw());
-		offY = my - hud.getY(vh());
+		if (left) {
+			dragging = hud;
+			offX = mx - hud.getX(vw());
+			offY = my - hud.getY(vh());
+		}
 		return true;
 	}
 
@@ -394,6 +402,22 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 			return true;
 		}
 		return super.keyPressed(event);
+	}
+
+	/** Element centre {cx, cy} in GUI units (used by in-game drag tests). */
+	public float[] elementCenterGui(HudModule hud) {
+		float k = k();
+		return new float[]{(hud.getX(vw()) + hud.getScaledWidth() / 2f) * k, (hud.getY(vh()) + hud.getScaledHeight() / 2f) * k};
+	}
+
+	/** Settings popup bounds {x, y, w, h, dragX, dragY} in GUI units, or null when closed. */
+	public float[] popupBoundsGui() {
+		if (!popup.isOpen()) {
+			return null;
+		}
+		float s = ClickGuiScreen.scale();
+		float[] b = popup.boundsLayout();
+		return new float[]{b[0] * s, b[1] * s, b[2] * s, b[3] * s, b[4] * s, b[5] * s};
 	}
 
 	@Override

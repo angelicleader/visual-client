@@ -110,6 +110,7 @@ public class VisualModulesGameTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext ctx) {
+		GameTestAudio.mute(ctx);
 		ctx.getInput().resizeWindow(1920, 1080);
 		String backend = ctx.computeOnClient(mc -> VisualClient.backendName());
 		System.out.println("[ModulesTest] render backend = " + backend);
@@ -308,6 +309,7 @@ public class VisualModulesGameTest implements FabricClientGameTest {
 			ctx.runOnClient(mc -> {
 				for (Class<? extends Module> type : NEW_MODULES) {
 					m(type).setEnabled(true);
+					check(m(type).isEnabled(), "Module failed to enable: " + type.getSimpleName());
 				}
 			});
 			ctx.waitTicks(10);
@@ -328,6 +330,7 @@ public class VisualModulesGameTest implements FabricClientGameTest {
 			ctx.runOnClient(mc -> {
 				for (Class<? extends Module> type : NEW_MODULES) {
 					m(type).setEnabled(false);
+					check(!m(type).isEnabled(), "Module failed to disable: " + type.getSimpleName());
 				}
 			});
 			ctx.waitTicks(4);

@@ -51,6 +51,16 @@ final class SettingsPanel {
 		float areaW();
 
 		float areaH();
+
+		/** Full viewport width in layout units for clamping dragged popups. */
+		default float viewW() {
+			return areaX() + areaW();
+		}
+
+		/** Full viewport height in layout units for clamping dragged popups. */
+		default float viewH() {
+			return areaY() + areaH();
+		}
 	}
 
 	private final Host screen;
@@ -59,6 +69,11 @@ final class SettingsPanel {
 	private float anchorX = Float.NaN;
 	private float anchorY;
 	private boolean anchorRight;
+	private float customX = Float.NaN;
+	private float customY = Float.NaN;
+	private boolean draggingPanel;
+	private float dragOffX;
+	private float dragOffY;
 	private float px;
 	private float py;
 	private float pw;
@@ -76,6 +91,10 @@ final class SettingsPanel {
 	void open(Module m) {
 		module = m;
 		anchorX = Float.NaN;
+		customX = Float.NaN;
+		customY = Float.NaN;
+		draggingPanel = false;
+		draggingSlider = null;
 		scroll = 0;
 		listening = null;
 		anim.snapTo(0);
@@ -93,7 +112,10 @@ final class SettingsPanel {
 	void close() {
 		module = null;
 		listening = null;
+		draggingPanel = false;
 		draggingSlider = null;
+		customX = Float.NaN;
+		customY = Float.NaN;
 	}
 
 	boolean isOpen() {
@@ -194,23 +216,37 @@ final class SettingsPanel {
 		return Math.min(320, w);
 	}
 
+	static float clampPopupCoord(float pos, float size, float viewSize) {
+		float max = Math.max(4f, viewSize - size - 4f);
+		return Math.max(4f, Math.min(max, pos));
+	}
+
 	private void layout() {
 		float content = 0;
 		for (Row r : rows()) {
 			content += r.height;
 		}
 		pw = pw();
-		float maxH = screen.areaH() - 50;
+		float maxH = Math.max(120f, screen.areaH() - 50);
 		ph = Math.min(maxH, (header() ? HEADER : 16) + content + 14);
-		if (isClientSettings()) {
+		if (!Float.isNaN(customX) && !Float.isNaN(customY)) {
+			customX = clampPopupCoord(customX, pw, screen.viewW());
+			customY = clampPopupCoord(customY, ph, screen.viewH());
+			px = customX;
+			py = customY;
+		} else if (isClientSettings()) {
 			// centred in the window right under the header (frame 06:56)
 			px = screen.areaX() + (screen.areaW() - pw) / 2f;
 			py = screen.areaY() + 37;
 		} else if (!Float.isNaN(anchorX)) {
 			px = anchorRight ? anchorX : anchorX - pw;
 			py = anchorY;
-			px = Math.max(screen.areaX() + 10, Math.min(screen.areaX() + screen.areaW() - pw - 10, px));
-			py = Math.max(screen.areaY() + 10, Math.min(screen.areaY() + screen.areaH() - ph - 10, py));
+			float minX = screen.areaX() + 10;
+			float maxX = Math.max(minX, screen.areaX() + screen.areaW() - pw - 10);
+			float minY = screen.areaY() + 10;
+			float maxY = Math.max(minY, screen.areaY() + screen.areaH() - ph - 10);
+			px = Math.max(minX, Math.min(maxX, px));
+			py = Math.max(minY, Math.min(maxY, py));
 		} else {
 			px = screen.areaX() + (screen.areaW() - pw) / 2f;
 			py = screen.areaY() + (screen.areaH() - ph) / 2f;
@@ -218,6 +254,9 @@ final class SettingsPanel {
 	}
 
 	void draw(GuiGraphicsExtractor g, float mx, float my, float alpha) {
+		if (module == null) {
+			return;
+		}
 		layout();
 		float t = anim.getFloat();
 		float a = alpha * t;
@@ -238,6 +277,11 @@ final class SettingsPanel {
 			boolean closeHover = ClickGuiScreen.inside(mx, my, px + pw - PAD - 16, py + 13, 18, 18);
 			Icons.close(g, px + pw - PAD - 7, py + HEADER / 2f + 1, ColorUtil.multiplyAlpha(closeHover ? Theme.TEXT : Theme.ICON, a));
 			top = py + HEADER;
+		} else {
+			// subtle drag grip at the top of the headerless Client Settings popup
+			boolean gripHover = ClickGuiScreen.inside(mx, my, px, py, pw, 16) || draggingPanel;
+			Render2D.rect(g, px + pw / 2f - 18, py + 6.5f, 36, 3, 1.5f,
+					ColorUtil.multiplyAlpha(gripHover ? 0x55FFFFFF : 0x24FFFFFF, a));
 		}
 
 		float bodyY = top;
@@ -369,9 +413,19 @@ final class SettingsPanel {
 		return v;
 	}
 
+	private float maxScroll(List<Row> rows) {
+		float top = header() ? py + HEADER : py + 16;
+		float bodyH = py + ph - 8 - top;
+		float content = 0;
+		for (Row r : rows) {
+			content += r.height;
+		}
+		return Math.max(0, content - bodyH);
+	}
+
 	private Row rowAt(float mx, float my, float[] rowYOut) {
 		float top = header() ? py + HEADER : py + 16;
-		if (my < top || my > py + ph) {
+		if (my < top || my > py + ph - 8) {
 			return null;
 		}
 		float y = top - scroll;
@@ -385,34 +439,70 @@ final class SettingsPanel {
 		return null;
 	}
 
+	private void startPanelDrag(float mx, float my) {
+		draggingPanel = true;
+		customX = px;
+		customY = py;
+		dragOffX = mx - px;
+		dragOffY = my - py;
+	}
+
 	boolean mouseClicked(float mx, float my, int button) {
+		if (module == null) {
+			return false;
+		}
 		layout();
 		if (!ClickGuiScreen.inside(mx, my, px, py, pw, ph)) {
 			return false;
 		}
-		if (header() && ClickGuiScreen.inside(mx, my, px + pw - PAD - 16, py + 13, 18, 18)) {
-			close();
+		boolean left = ClickGuiScreen.isLeftClick(button);
+		boolean right = ClickGuiScreen.isRightClick(button);
+		if (header()) {
+			if (left && ClickGuiScreen.inside(mx, my, px + pw - PAD - 16, py + 13, 18, 18)) {
+				close();
+				return true;
+			}
+			if (left && my < py + HEADER) {
+				startPanelDrag(mx, my);
+				return true;
+			}
+		} else if (left && my < py + 16) {
+			startPanelDrag(mx, my);
 			return true;
 		}
 		float[] ry = new float[1];
 		Row row = rowAt(mx, my, ry);
 		float x = px + PAD;
 		float w = pw - PAD * 2;
-		if (row == null || row.setting == null) {
+		if (row == null || row.setting == null || row.setting instanceof CaptionMarker) {
+			if (left) {
+				startPanelDrag(mx, my);
+			}
 			return true;
 		}
 		switch (row.setting) {
-			case CaptionMarker c -> {
+			case BoolSetting b -> {
+				if (left) {
+					b.toggle();
+				}
 			}
-			case BoolSetting b -> b.toggle();
 			case NumberSetting n -> {
-				draggingSlider = n;
-				sliderX = x;
-				sliderW = w;
-				n.setProgress((mx - x) / w);
+				if (left) {
+					draggingSlider = n;
+					sliderX = x;
+					sliderW = w;
+					n.setProgress((mx - x) / w);
+				}
 			}
-			case ModeSetting m -> m.cycle(button != 1);
+			case ModeSetting m -> {
+				if (left || right) {
+					m.cycle(left);
+				}
+			}
 			case ColorSetting c -> {
+				if (!left) {
+					break;
+				}
 				int[] presets = ClientSettings.ACCENT_PRESETS;
 				if (module instanceof ClientSettings cs && c == cs.accent) {
 					float sx = x + w - 5.5f - (presets.length - 1) * 27;
@@ -434,7 +524,16 @@ final class SettingsPanel {
 					c.set(cur + 1 >= presets.length ? 0xFFFFE135 : presets[cur + 1]);
 				}
 			}
-			case BindSetting b -> listening = listening == b ? null : b;
+			case BindSetting b -> {
+				if (left) {
+					listening = listening == b ? null : b;
+				} else if (right) {
+					b.set(BindSetting.NONE);
+					if (listening == b) {
+						listening = null;
+					}
+				}
+			}
 			default -> {
 			}
 		}
@@ -442,6 +541,13 @@ final class SettingsPanel {
 	}
 
 	boolean mouseDragged(float mx, float my) {
+		if (draggingPanel) {
+			customX = clampPopupCoord(mx - dragOffX, pw, screen.viewW());
+			customY = clampPopupCoord(my - dragOffY, ph, screen.viewH());
+			px = customX;
+			py = customY;
+			return true;
+		}
 		if (draggingSlider != null) {
 			draggingSlider.setProgress((mx - sliderX) / sliderW);
 			return true;
@@ -450,11 +556,38 @@ final class SettingsPanel {
 	}
 
 	void mouseReleased() {
+		draggingPanel = false;
 		draggingSlider = null;
 	}
 
 	void scroll(double amount) {
-		scroll -= (float) amount * 30f;
+		if (module == null) {
+			return;
+		}
+		layout();
+		scroll = Math.max(0, Math.min(maxScroll(rows()), scroll - (float) amount * 30f));
+	}
+
+	/** Bounds {px, py, pw, ph, dragX, dragY} in layout units (used by in-game tests). */
+	float[] boundsLayout() {
+		layout();
+		float dragY = header() ? py + HEADER / 2f : py + 8f;
+		return new float[]{px, py, pw, ph, px + pw / 2f, dragY};
+	}
+
+	/** Visible row bounds {x, y, w, h} in layout units for a setting name, or null if not found. */
+	float[] rowBoundsLayout(String settingName) {
+		layout();
+		float top = header() ? py + HEADER : py + 16;
+		float y = top - scroll;
+		for (Row r : rows()) {
+			if (r.setting != null && !(r.setting instanceof CaptionMarker)
+					&& r.setting.getName().equalsIgnoreCase(settingName)) {
+				return new float[]{px + PAD, y, pw - PAD * 2, r.height};
+			}
+			y += r.height;
+		}
+		return null;
 	}
 
 	boolean keyPressed(int key) {
