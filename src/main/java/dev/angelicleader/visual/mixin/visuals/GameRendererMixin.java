@@ -17,12 +17,18 @@ public abstract class GameRendererMixin {
 		return rt != null ? original * rt.hurtCamScale() : original;
 	}
 
-	@ModifyExpressionValue(method = "renderLevel", at = {
-			@At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;nauseaEffectIntensity:F"),
-			@At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;portalEffectIntensity:F")})
-	private float visualclient$noWobble(float original) {
+	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "FIELD",
+			target = "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;nauseaEffectIntensity:F"))
+	private float visualclient$noNauseaWobble(float original) {
 		RenderTweaks rt = ModuleHooks.active(RenderTweaks.class);
-		return rt != null && rt.badEffects.isEnabled() ? 0f : original;
+		return rt != null && rt.hideNausea() ? 0f : original;
+	}
+
+	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "FIELD",
+			target = "Lnet/minecraft/client/renderer/state/level/PlayerRenderState;portalEffectIntensity:F"))
+	private float visualclient$noPortalWobble(float original) {
+		RenderTweaks rt = ModuleHooks.active(RenderTweaks.class);
+		return rt != null && rt.hidePortal() ? 0f : original;
 	}
 
 	@ModifyExpressionValue(method = "renderItemInHand", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/OptionsRenderState;bobView:Z"))

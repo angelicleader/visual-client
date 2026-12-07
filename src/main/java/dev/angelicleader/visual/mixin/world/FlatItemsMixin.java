@@ -25,9 +25,9 @@ public abstract class FlatItemsMixin {
 	private void visualclient$itemBobbing(PoseStack poseStack, float x, float y, float z, Operation<Void> original,
 			@Local(argsOnly = true) ItemEntityRenderState state) {
 		FlatItems fi = ModuleHooks.active(FlatItems.class);
-		if (fi != null && !fi.shouldBob()) {
+		if (fi != null) {
 			float vanillaBob = Mth.sin(state.ageInTicks / 10.0F + state.bobOffset) * 0.1F + 0.1F;
-			y -= vanillaBob;
+			y = y - vanillaBob + vanillaBob * fi.bobHeightScale() + fi.verticalOffset();
 		}
 		original.call(poseStack, x, y, z);
 	}
@@ -47,7 +47,7 @@ public abstract class FlatItemsMixin {
 		FlatItems fi = ModuleHooks.active(FlatItems.class);
 		if (fi != null) {
 			if (fi.isLayFlat()) {
-				poseStack.rotateDegrees(Axis.XP, 90.0F);
+				poseStack.rotateDegrees(Axis.XP, fi.flatTiltDegrees());
 			}
 			float s = fi.itemScale();
 			if (s != 1.0f) {

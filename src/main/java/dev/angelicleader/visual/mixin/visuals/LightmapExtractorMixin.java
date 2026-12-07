@@ -19,7 +19,7 @@ public abstract class LightmapExtractorMixin {
 			return;
 		}
 		RenderTweaks rt = ModuleHooks.active(RenderTweaks.class);
-		if (rt != null && rt.badEffects.isEnabled()) {
+		if (rt != null && rt.hideDarknessPulse()) {
 			state.darknessEffectScale = 0f;
 		}
 		FullBright fb = ModuleHooks.active(FullBright.class);

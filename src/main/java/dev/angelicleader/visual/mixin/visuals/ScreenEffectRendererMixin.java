@@ -54,10 +54,22 @@ public abstract class ScreenEffectRendererMixin {
 	private void visualclient$fire(PoseStack poseStack, SubmitNodeCollector collector, TextureAtlasSprite sprite, Operation<Void> original) {
 		RenderTweaks rt = ModuleHooks.active(RenderTweaks.class);
 		if (rt == null || rt.fire.is("Vanilla")) {
-			original.call(poseStack, collector, sprite);
+			float scale = rt != null ? rt.fireScaleFactor() : 1.0F;
+			if (Math.abs(scale - 1.0F) > 1e-4F) {
+				poseStack.pushPose();
+				poseStack.scale(scale, scale, 1.0F);
+				original.call(poseStack, collector, sprite);
+				poseStack.popPose();
+			} else {
+				original.call(poseStack, collector, sprite);
+			}
 		} else if (rt.fire.is("Low")) {
+			float scale = rt.fireScaleFactor();
 			poseStack.pushPose();
 			poseStack.translate(0.0F, -rt.fireHeight.floatValue(), 0.0F);
+			if (Math.abs(scale - 1.0F) > 1e-4F) {
+				poseStack.scale(scale, scale, 1.0F);
+			}
 			original.call(poseStack, collector, sprite);
 			poseStack.popPose();
 		}

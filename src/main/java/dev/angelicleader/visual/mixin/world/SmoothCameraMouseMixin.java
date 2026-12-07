@@ -24,6 +24,11 @@ public abstract class SmoothCameraMouseMixin {
 				original.call(player, damped[0], damped[1]);
 				return;
 			}
+			if (sc.hasPendingGlide()) {
+				double[] glide = sc.filter(0.0, 0.0, movementTime);
+				original.call(player, x + glide[0], y + glide[1]);
+				return;
+			}
 			sc.reset();
 		}
 		original.call(player, x, y);

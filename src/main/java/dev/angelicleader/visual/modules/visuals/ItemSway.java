@@ -6,19 +6,29 @@ import dev.angelicleader.visual.module.Category;
 import dev.angelicleader.visual.module.Module;
 import dev.angelicleader.visual.setting.BoolSetting;
 import dev.angelicleader.visual.setting.NumberSetting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 
 /**
- * Smooth delayed first-person hand and held-item inertia with directional tilt when turning the camera.
+ * Smooth delayed first-person hand and held-item inertia with directional tilt and optional idle breathing motion.
  */
 public class ItemSway extends Module {
 	private static final double MAX_DT = 0.1;
 
 	public final NumberSetting strength = add(new NumberSetting("Strength", 1.0, 0.2, 3.0, 0.1, "x"));
 	public final NumberSetting smoothness = add(new NumberSetting("Smoothness", 10.0, 2.0, 25.0, 1.0));
+	public final NumberSetting translateScale = add(new NumberSetting("Shift Strength", 100, 0, 250, 10, "%"));
 	public final NumberSetting tilt = add(new NumberSetting("Directional Tilt", 1.0, 0.0, 2.5, 0.1, "x"));
+	public final NumberSetting rollScale = add(new NumberSetting("Roll Tilt", 100, 0, 250, 10, "%")
+			.visibleWhen(() -> tilt.get() > 0.0));
+	public final NumberSetting verticalScale = add(new NumberSetting("Vertical Sway", 100, 0, 200, 10, "%"));
 	public final NumberSetting maxAngle = add(new NumberSetting("Max Angle", 12.0, 2.0, 30.0, 1.0, "°"));
+	public final BoolSetting invertDirection = add(new BoolSetting("Invert Sway", false));
 	public final BoolSetting affectOffhand = add(new BoolSetting("Affect Off Hand", true));
+	public final BoolSetting calmWhileUsing = add(new BoolSetting("Calm While Using", false));
+	public final BoolSetting idleBreathing = add(new BoolSetting("Idle Breathing", false));
+	public final NumberSetting breathStrength = add(new NumberSetting("Breath Amount", 1.0, 0.2, 3.0, 0.1, "x")
+			.visibleWhen(idleBreathing::isEnabled));
 
 	private boolean initialized;
 	private float prevYaw;
@@ -75,12 +85,31 @@ public class ItemSway extends Module {
 			return;
 		}
 		float handSign = hand == InteractionHand.OFF_HAND ? -1.0f : 1.0f;
+		float invert = invertDirection.isEnabled() ? -1.0f : 1.0f;
+		float useDamp = 1.0f;
+		if (calmWhileUsing.isEnabled()) {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc != null && mc.player != null && mc.player.isUsingItem()) {
+				useDamp = 0.2f;
+			}
+		}
+		float yaw = swayYaw * invert * useDamp;
+		float pitch = swayPitch * invert * useDamp * (verticalScale.floatValue() / 100.0f);
+		float shift = translateScale.floatValue() / 100.0f;
+		float breathX = 0.0f;
+		float breathY = 0.0f;
+		if (idleBreathing.isEnabled()) {
+			double t = (System.nanoTime() % 60_000_000_000L) / 1.0E9;
+			float bAmp = breathStrength.floatValue() * 0.008f * useDamp;
+			breathX = (float) Math.sin(t * 1.4) * bAmp * handSign;
+			breathY = (float) Math.sin(t * 2.8) * bAmp * 0.7f;
+		}
+		poseStack.translate(-yaw * 0.0055f * shift + breathX, pitch * 0.0045f * shift + breathY, 0.0f);
 		float tiltScale = tilt.floatValue();
-		poseStack.translate(-swayYaw * 0.0055f, swayPitch * 0.0045f, 0.0f);
 		if (tiltScale > 0.0f) {
-			poseStack.rotateDegrees(Axis.YP, -swayYaw * 0.65f * tiltScale);
-			poseStack.rotateDegrees(Axis.XP, swayPitch * 0.65f * tiltScale);
-			poseStack.rotateDegrees(Axis.ZP, -swayYaw * 0.85f * tiltScale * handSign);
+			poseStack.rotateDegrees(Axis.YP, -yaw * 0.65f * tiltScale);
+			poseStack.rotateDegrees(Axis.XP, pitch * 0.65f * tiltScale);
+			poseStack.rotateDegrees(Axis.ZP, -yaw * 0.85f * tiltScale * (rollScale.floatValue() / 100.0f) * handSign);
 		}
 	}
 

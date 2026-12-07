@@ -18,7 +18,7 @@ public abstract class EntityScaleMixin {
 	private void visualclient$entityScale(LivingEntity entity, LivingEntityRenderState state, float partialTicks, CallbackInfo ci) {
 		EntityScale es = ModuleHooks.active(EntityScale.class);
 		if (es != null && es.shouldScale(entity)) {
-			state.scale *= es.scaleFactor();
+			state.scale *= es.scaleFactorFor(entity);
 		}
 	}
 }

@@ -34,11 +34,17 @@ public abstract class HudMixin {
 		return snow ? !rt.powderSnow.isEnabled() : !rt.pumpkin.isEnabled();
 	}
 
-	@WrapWithCondition(method = "extractCameraOverlays", at = {
-			@At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractPortalOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V"),
-			@At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractConfusionOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V")})
-	private boolean visualclient$wobbleOverlay(Hud hud, GuiGraphicsExtractor graphics, float strength) {
+	@WrapWithCondition(method = "extractCameraOverlays", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/Hud;extractPortalOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V"))
+	private boolean visualclient$portalOverlay(Hud hud, GuiGraphicsExtractor graphics, float strength) {
 		RenderTweaks rt = ModuleHooks.active(RenderTweaks.class);
-		return rt == null || !rt.badEffects.isEnabled();
+		return rt == null || !rt.hidePortal();
+	}
+
+	@WrapWithCondition(method = "extractCameraOverlays", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/Hud;extractConfusionOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V"))
+	private boolean visualclient$confusionOverlay(Hud hud, GuiGraphicsExtractor graphics, float strength) {
+		RenderTweaks rt = ModuleHooks.active(RenderTweaks.class);
+		return rt == null || !rt.hideNausea();
 	}
 }

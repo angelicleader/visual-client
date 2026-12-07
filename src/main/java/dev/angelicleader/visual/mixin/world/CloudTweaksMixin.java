@@ -37,9 +37,44 @@ public abstract class CloudTweaksMixin {
 
 	@ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
 			at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private CloudStatus visualclient$cloudStatusPrepare(CloudStatus status) {
+		CloudTweaks ct = ModuleHooks.active(CloudTweaks.class);
+		return ct != null ? ct.adjustStatus(status) : status;
+	}
+
+	@ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
+			at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private float visualclient$cloudHeight(float cloudHeight) {
 		CloudTweaks ct = ModuleHooks.active(CloudTweaks.class);
 		return ct != null ? ct.adjustHeight(cloudHeight) : cloudHeight;
+	}
+
+	@ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
+			at = @At("HEAD"), argsOnly = true, ordinal = 1)
+	private int visualclient$cloudRange(int cloudRange) {
+		CloudTweaks ct = ModuleHooks.active(CloudTweaks.class);
+		return ct != null ? ct.adjustRange(cloudRange) : cloudRange;
+	}
+
+	@ModifyVariable(method = "prepare(ILnet/minecraft/client/CloudStatus;FILnet/minecraft/world/phys/Vec3;JF)V",
+			at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private long visualclient$cloudDrift(long gameTime) {
+		CloudTweaks ct = ModuleHooks.active(CloudTweaks.class);
+		return ct != null ? ct.adjustGameTime(gameTime) : gameTime;
+	}
+
+	@ModifyVariable(method = "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",
+			at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private CloudStatus visualclient$cloudStatusRender(CloudStatus status) {
+		CloudTweaks ct = ModuleHooks.active(CloudTweaks.class);
+		return ct != null ? ct.adjustStatus(status) : status;
+	}
+
+	@ModifyVariable(method = "renderOit(Lnet/minecraft/client/CloudStatus;Lnet/minecraft/client/renderer/oit/OitStage;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/oit/OitRenderPassProvider$Parameters;)V",
+			at = @At("HEAD"), argsOnly = true, ordinal = 0)
+	private CloudStatus visualclient$cloudStatusRenderOit(CloudStatus status) {
+		CloudTweaks ct = ModuleHooks.active(CloudTweaks.class);
+		return ct != null ? ct.adjustStatus(status) : status;
 	}
 
 	@Inject(method = "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V",

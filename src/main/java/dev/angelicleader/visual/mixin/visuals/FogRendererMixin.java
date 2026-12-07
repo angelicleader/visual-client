@@ -24,13 +24,14 @@ public abstract class FogRendererMixin {
 		FogType type = camera.getFluidInCamera();
 		if (type == FogType.NONE) {
 			CustomFog cf = ModuleHooks.active(CustomFog.class);
-			if (cf != null) {
+			String dimId = level != null ? level.dimension().identifier().toString() : null;
+			if (cf != null && cf.affectsDimension(dimId)) {
 				cf.apply(fog);
 			}
 		} else {
 			NoFluid nf = ModuleHooks.active(NoFluid.class);
 			if (nf != null && nf.affects(type)) {
-				nf.apply(fog);
+				nf.apply(fog, type);
 			}
 		}
 	}

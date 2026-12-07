@@ -5,9 +5,11 @@ import dev.angelicleader.visual.module.Category;
 import dev.angelicleader.visual.module.Module;
 import dev.angelicleader.visual.notification.Notification;
 import dev.angelicleader.visual.setting.BoolSetting;
+import dev.angelicleader.visual.setting.ModeSetting;
 import dev.angelicleader.visual.setting.NumberSetting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import org.jspecify.annotations.Nullable;
 
@@ -27,17 +29,30 @@ public class ChatAlerts extends Module {
 	private static final List<String> WHISPER_KEYWORDS = List.of("whispers to you", "[msg]", "-> me]", "-> you]", "(from ");
 	private static final List<String> INVITE_KEYWORDS = List.of("invited you", "party invite", "duel request", "trade request", "wants to trade");
 	private static final List<String> SERVER_KEYWORDS = List.of("[announcement]", "server restart", "restarting in", "giveaway", "[broadcast]");
+	private static final List<String> DEATH_KEYWORDS = List.of("was slain by", "was shot by", "blew up", "fell from a high place", "hit the ground too hard");
+	private static final List<String> TRADE_KEYWORDS = List.of("[auction]", "sold your", "outbid", "received $", "paid you");
 
 	public final BoolSetting matchUsername = add(new BoolSetting("Own Username", true));
 	public final BoolSetting matchWhispers = add(new BoolSetting("Whispers / DMs", true));
 	public final BoolSetting matchInvites = add(new BoolSetting("Party / Invites", false));
 	public final BoolSetting matchServerAlerts = add(new BoolSetting("Server Alerts", false));
+	public final BoolSetting matchDeathMessages = add(new BoolSetting("Death Messages", false));
+	public final BoolSetting matchTradeAuction = add(new BoolSetting("Trade / Auction", false));
 	public final BoolSetting ignoreOwnMessages = add(new BoolSetting("Ignore Own Messages", true));
+	public final BoolSetting onlyWhenUnfocused = add(new BoolSetting("Only When Unfocused", false));
 	public final NumberSetting cooldown = add(new NumberSetting("Cooldown", 3.0, 0.0, 30.0, 0.5, "s"));
 	public final BoolSetting playChime = add(new BoolSetting("Play Chime", true));
+	public final ModeSetting soundStyle = add(new ModeSetting("Alert Sound", "Chime", "Chime", "Bell", "Pling", "Orb", "Amethyst")
+			.visibleWhen(playChime::isEnabled));
 	public final NumberSetting chimePitch = add(new NumberSetting("Chime Pitch", 1.2, 0.5, 2.0, 0.1)
 			.visibleWhen(playChime::isEnabled));
-	public final NumberSetting toastDuration = add(new NumberSetting("Toast Duration", 3.5, 1.0, 8.0, 0.5, "s"));
+	public final NumberSetting chimeVolume = add(new NumberSetting("Alert Volume", 80, 10, 100, 5, "%")
+			.visibleWhen(playChime::isEnabled));
+	public final BoolSetting showToast = add(new BoolSetting("Show Toast", true));
+	public final NumberSetting toastDuration = add(new NumberSetting("Toast Duration", 3.5, 1.0, 8.0, 0.5, "s")
+			.visibleWhen(showToast::isEnabled));
+	public final NumberSetting previewLength = add(new NumberSetting("Preview Length", 54, 24, 120, 6)
+			.visibleWhen(showToast::isEnabled));
 
 	private final List<String> customKeywords = new CopyOnWriteArrayList<>();
 	private long lastAlertMs = Long.MIN_VALUE / 4;
@@ -101,14 +116,27 @@ public class ChatAlerts extends Module {
 	}
 
 	private void dispatchAlert(Minecraft mc, String matched, String cleanMessage) {
-		VisualClient vc = VisualClient.get();
-		if (vc != null) {
-			String preview = cleanMessage.length() > 54 ? cleanMessage.substring(0, 51) + "..." : cleanMessage;
-			long durationMs = Math.round(toastDuration.get() * 1000.0);
-			vc.notifications().push("Chat Alert (" + matched + ")", preview, Notification.Type.INFO, durationMs);
+		if (onlyWhenUnfocused.isEnabled() && mc.getWindow() != null && mc.getWindow().isFocused()) {
+			return;
 		}
-		if (playChime.isEnabled()) {
-			mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME, chimePitch.floatValue()));
+		if (showToast.isEnabled()) {
+			VisualClient vc = VisualClient.get();
+			if (vc != null) {
+				int maxLen = Math.max(12, previewLength.intValue());
+				String preview = cleanMessage.length() > maxLen ? cleanMessage.substring(0, maxLen - 3) + "..." : cleanMessage;
+				long durationMs = Math.round(toastDuration.get() * 1000.0);
+				vc.notifications().push("Chat Alert (" + matched + ")", preview, Notification.Type.INFO, durationMs);
+			}
+		}
+		if (playChime.isEnabled() && mc.getSoundManager() != null) {
+			SoundEvent event = switch (soundStyle.get()) {
+				case "Bell" -> SoundEvents.NOTE_BLOCK_BELL.value();
+				case "Pling" -> SoundEvents.NOTE_BLOCK_PLING.value();
+				case "Orb" -> SoundEvents.EXPERIENCE_ORB_PICKUP;
+				case "Amethyst" -> SoundEvents.AMETHYST_BLOCK_CHIME;
+				default -> SoundEvents.NOTE_BLOCK_CHIME.value();
+			};
+			mc.getSoundManager().play(SimpleSoundInstance.forUI(event, chimePitch.floatValue(), chimeVolume.floatValue() / 100.0f));
 		}
 	}
 
@@ -172,6 +200,20 @@ public class ChatAlerts extends Module {
 			for (String phrase : SERVER_KEYWORDS) {
 				if (lower.contains(phrase)) {
 					return "Alert";
+				}
+			}
+		}
+		if (matchDeathMessages.isEnabled()) {
+			for (String phrase : DEATH_KEYWORDS) {
+				if (lower.contains(phrase)) {
+					return "Death";
+				}
+			}
+		}
+		if (matchTradeAuction.isEnabled()) {
+			for (String phrase : TRADE_KEYWORDS) {
+				if (lower.contains(phrase)) {
+					return "Trade";
 				}
 			}
 		}

@@ -6,6 +6,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.angelicleader.visual.modules.ModuleHooks;
 import dev.angelicleader.visual.modules.visuals.CustomHand;
 import dev.angelicleader.visual.modules.visuals.HandAnimations;
+import dev.angelicleader.visual.modules.visuals.Zoom;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
@@ -20,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Custom Hand (offset/scale per hand) and Hand Animations (swing style, hand inertia). */
+/** Custom Hand (offset/rotate/scale/hide per hand), Zoom (hide hand), and Hand Animations (swing style, inertia, equip dip). */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class FirstPersonHandsMixin {
 	@WrapOperation(method = "submitHandsWithItems", at = @At(value = "INVOKE",
@@ -28,8 +30,25 @@ public abstract class FirstPersonHandsMixin {
 	private void visualclient$customHand(FirstPersonHandsAndItemsRenderer self, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state,
 			float partialTicks, float xRot, InteractionHand hand, float attack, ItemStack stack, float inverseArmHeight, PoseStack poseStack,
 			SubmitNodeCollector collector, int light, Operation<Void> original) {
+		Zoom zoom = ModuleHooks.active(Zoom.class);
+		if (zoom != null && zoom.shouldHideHand()) {
+			return;
+		}
+		HandAnimations ha = ModuleHooks.active(HandAnimations.class);
+		if (ha != null) {
+			inverseArmHeight = ha.adjustEquipDip(inverseArmHeight);
+		}
 		CustomHand ch = ModuleHooks.active(CustomHand.class);
 		if (ch == null) {
+			original.call(self, playerState, state, partialTicks, xRot, hand, attack, stack, inverseArmHeight, poseStack, collector, light);
+			return;
+		}
+		if (ch.shouldSkipHand(hand, stack.isEmpty())) {
+			return;
+		}
+		Minecraft mc = Minecraft.getInstance();
+		boolean usingThisHand = mc != null && mc.player != null && mc.player.isUsingItem() && mc.player.getUsedItemHand() == hand;
+		if (!ch.affectWhileUsing.isEnabled() && usingThisHand) {
 			original.call(self, playerState, state, partialTicks, xRot, hand, attack, stack, inverseArmHeight, poseStack, collector, light);
 			return;
 		}
@@ -48,7 +67,16 @@ public abstract class FirstPersonHandsMixin {
 	@Inject(method = "applyItemArmAttackTransform", at = @At("HEAD"), cancellable = true)
 	private void visualclient$swingStyle(PoseStack poseStack, HumanoidArm arm, float attackValue, CallbackInfo ci) {
 		HandAnimations ha = ModuleHooks.active(HandAnimations.class);
-		if (ha != null && ha.applyAttack(poseStack, arm, attackValue)) {
+		if (ha == null) {
+			return;
+		}
+		if (ha.mainHandOnly.isEnabled()) {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc != null && mc.player != null && arm != mc.player.getMainArm()) {
+				return;
+			}
+		}
+		if (ha.applyAttack(poseStack, arm, attackValue)) {
 			ci.cancel();
 		}
 	}

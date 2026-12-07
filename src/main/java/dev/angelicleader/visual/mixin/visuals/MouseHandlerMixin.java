@@ -27,7 +27,12 @@ public abstract class MouseHandlerMixin {
 	@WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
 	private void visualclient$zoomSensitivity(LocalPlayer player, double x, double y, Operation<Void> original) {
 		Zoom zoom = ModuleHooks.active(Zoom.class);
-		double s = zoom != null ? zoom.sensitivityScale() : 1;
-		original.call(player, x * s, y * s);
+		if (zoom != null) {
+			double s = zoom.sensitivityScale();
+			double[] smoothed = zoom.filterMouse(x * s, y * s);
+			original.call(player, smoothed[0], smoothed[1]);
+			return;
+		}
+		original.call(player, x, y);
 	}
 }

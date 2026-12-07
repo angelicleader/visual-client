@@ -11,23 +11,47 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * Hooks screenshot capture to display a clean Pulse notification toast with the saved filename
- * and play an optional camera shutter click cue.
+ * Hooks screenshot capture to display a clean Pulse notification toast with the saved filename,
+ * optional resolution badge, clipboard copy, and customizable camera shutter sound cue.
  */
 public class ScreenshotPlus extends Module {
 	public final BoolSetting showNotification = add(new BoolSetting("Show Notification", true));
 	public final NumberSetting toastDuration = add(new NumberSetting("Toast Duration", 3.0, 1.0, 8.0, 0.5, "s")
 			.visibleWhen(showNotification::isEnabled));
+	public final BoolSetting notifyOnFailure = add(new BoolSetting("Notify on Failure", true)
+			.visibleWhen(showNotification::isEnabled));
+	public final BoolSetting showResolution = add(new BoolSetting("Show Resolution", false)
+			.visibleWhen(showNotification::isEnabled));
+	public final BoolSetting compactLabel = add(new BoolSetting("Compact Label", false)
+			.visibleWhen(showNotification::isEnabled));
 	public final BoolSetting soundCue = add(new BoolSetting("Camera Click Sound", true));
-	public final ModeSetting soundStyle = add(new ModeSetting("Sound Style", "Shutter", "Shutter", "Click", "Chime")
+	public final ModeSetting soundStyle = add(new ModeSetting("Sound Style", "Shutter", "Shutter", "Click", "Chime", "Level Up")
 			.visibleWhen(soundCue::isEnabled));
+	public final NumberSetting soundVolume = add(new NumberSetting("Sound Volume", 70, 10, 100, 5, "%")
+			.visibleWhen(soundCue::isEnabled));
+	public final NumberSetting soundPitch = add(new NumberSetting("Sound Pitch", 1.35, 0.5, 2.0, 0.05)
+			.visibleWhen(soundCue::isEnabled));
+	public final BoolSetting copyFilename = add(new BoolSetting("Copy Name to Clipboard", false));
 	public final BoolSetting hideChatMessage = add(new BoolSetting("Hide Chat Message", false));
 
 	public ScreenshotPlus() {
 		super("Screenshot Plus", "Pulse toast notification and sound cue on screenshots", Category.UTILITIES);
+	}
+
+	/** Pure helper formatting the screenshot toast body respecting compact/resolution toggles. */
+	public String formatToastBody(String filename, int width, int height) {
+		String base = filename == null || filename.isBlank() ? "screenshot.png" : filename.trim();
+		if (compactLabel.isEnabled() && base.endsWith(".png")) {
+			base = base.substring(0, base.length() - 4);
+		}
+		if (showResolution.isEnabled() && width > 0 && height > 0) {
+			return base + " (" + width + "x" + height + ")";
+		}
+		return base;
 	}
 
 	/** Called when Screenshot.grab reports a saved or failed screenshot (may run on an IO thread). */
@@ -58,16 +82,21 @@ public class ScreenshotPlus extends Module {
 	}
 
 	private void handleOnClientThread(Minecraft mc, String message, boolean failed) {
-		if (showNotification.isEnabled()) {
+		if (showNotification.isEnabled() && (!failed || notifyOnFailure.isEnabled())) {
 			VisualClient vc = VisualClient.get();
 			if (vc != null) {
 				long durationMs = Math.round(toastDuration.get() * 1000.0);
 				if (failed) {
 					vc.notifications().push("Screenshot Failed", message, Notification.Type.ERROR, durationMs);
 				} else {
-					vc.notifications().push("Screenshot Saved", message, Notification.Type.SUCCESS, durationMs);
+					int w = mc.getWindow() != null ? mc.getWindow().getWidth() : 0;
+					int h = mc.getWindow() != null ? mc.getWindow().getHeight() : 0;
+					vc.notifications().push("Screenshot Saved", formatToastBody(message, w, h), Notification.Type.SUCCESS, durationMs);
 				}
 			}
+		}
+		if (!failed && copyFilename.isEnabled() && mc.keyboardHandler != null) {
+			mc.keyboardHandler.setClipboard(message);
 		}
 		if (soundCue.isEnabled() && !failed) {
 			playCameraCue(mc);
@@ -75,12 +104,18 @@ public class ScreenshotPlus extends Module {
 	}
 
 	private void playCameraCue(Minecraft mc) {
-		SimpleSoundInstance sound = switch (soundStyle.get()) {
-			case "Click" -> SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.35f);
-			case "Chime" -> SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.25f, 0.7f);
-			default -> SimpleSoundInstance.forUI(SoundEvents.LEVER_CLICK, 1.6f, 0.65f);
+		if (mc.getSoundManager() == null) {
+			return;
+		}
+		SoundEvent event = switch (soundStyle.get()) {
+			case "Click" -> SoundEvents.UI_BUTTON_CLICK.value();
+			case "Chime" -> SoundEvents.AMETHYST_BLOCK_CHIME;
+			case "Level Up" -> SoundEvents.PLAYER_LEVELUP;
+			default -> SoundEvents.LEVER_CLICK;
 		};
-		mc.getSoundManager().play(sound);
+		float vol = soundVolume.floatValue() / 100.0f;
+		float pitch = soundPitch.floatValue();
+		mc.getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, vol));
 	}
 
 	/** Pure-Java fallback extractor for screenshot filenames from plain chat text. */

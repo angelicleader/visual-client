@@ -46,7 +46,18 @@ public class CustomHitboxes extends Module {
 	public final NumberSetting fillOpacity = add(new NumberSetting("Fill Opacity", 12, 5, 45, 5, "%")
 			.visibleWhen(subtleFill::isEnabled));
 	public final BoolSetting showEyeLine = add(new BoolSetting("Show Eye Line", true));
+	public final ColorSetting eyeLineColor = add(new ColorSetting("Eye Line Color", EYE_LINE_COLOR)
+			.visibleWhen(showEyeLine::isEnabled));
 	public final BoolSetting showLookVector = add(new BoolSetting("Show Look Vector", true));
+	public final NumberSetting lookLength = add(new NumberSetting("Look Length", 2.0, 0.5, 6.0, 0.25, "m")
+			.visibleWhen(showLookVector::isEnabled));
+	public final ColorSetting lookVectorColor = add(new ColorSetting("Look Line Color", LOOK_VECTOR_COLOR)
+			.visibleWhen(showLookVector::isEnabled));
+	public final BoolSetting showVelocity = add(new BoolSetting("Show Velocity", false));
+	public final ColorSetting velocityColor = add(new ColorSetting("Velocity Color", 0xFFFFD166)
+			.visibleWhen(showVelocity::isEnabled));
+	public final BoolSetting showInvisible = add(new BoolSetting("Show Invisible", false));
+	public final BoolSetting distanceFade = add(new BoolSetting("Distance Fade", false));
 	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
 	public final ColorSetting playerColor = add(new ColorSetting("Player Color", 0xFFB48CFF)
 			.visibleWhen(() -> players.isEnabled() && !useAccent.isEnabled()));
@@ -106,17 +117,25 @@ public class CustomHitboxes extends Module {
 		}
 		Vec3 cam = camera.pos;
 		float partial = camera.cameraEntityPartialTicks;
-		double maxDistSq = range.get() * range.get();
+		double maxDist = range.get();
+		double maxDistSq = maxDist * maxDist;
 		float alpha = opacity.floatValue() / 100.0f;
 		float fillAlpha = fillOpacity.floatValue() / 100.0f;
 		float halfThick = 0.0055f * lineThickness.floatValue();
 		boolean drawFill = subtleFill.isEnabled();
 		boolean drawEye = showEyeLine.isEnabled();
 		boolean drawLook = showLookVector.isEnabled();
+		boolean drawVel = showVelocity.isEnabled();
+		boolean includeInvis = showInvisible.isEnabled();
+		boolean fadeByDist = distanceFade.isEnabled();
+		double lookLen = lookLength.get();
+		int eyeRgb = eyeLineColor.argb() | 0xFF000000;
+		int lookRgb = lookVectorColor.argb() | 0xFF000000;
+		int velRgb = velocityColor.argb() | 0xFF000000;
 
 		collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, buf) -> {
 			for (Entity entity : level.entitiesForRendering()) {
-				if (entity.isInvisible()) {
+				if (entity.isInvisible() && !includeInvis) {
 					continue;
 				}
 				if (entity == mc.player && (camera.isFirstPerson || !showSelf.isEnabled())) {
@@ -127,29 +146,41 @@ public class CustomHitboxes extends Module {
 					continue;
 				}
 				Vec3 lerpPos = entity.getPosition(partial);
-				if (lerpPos.distanceToSqr(cam) > maxDistSq) {
+				double distSq = lerpPos.distanceToSqr(cam);
+				if (distSq > maxDistSq) {
 					continue;
 				}
+				float distMul = fadeByDist ? Math.max(0.15f, 1.0f - (float) (Math.sqrt(distSq) / Math.max(1.0, maxDist))) : 1.0f;
+				float entityAlpha = alpha * distMul;
 				Vec3 delta = lerpPos.subtract(entity.position());
 				AABB box = entity.getBoundingBox().move(delta).move(-cam.x, -cam.y, -cam.z);
 				int base = colorFor(kind);
-				int lineCol = WorldGeometry.withAlpha(base, alpha);
+				int lineCol = WorldGeometry.withAlpha(base, entityAlpha);
 				if (drawFill) {
-					WorldGeometry.box(pose, buf, box, WorldGeometry.withAlpha(base, fillAlpha * alpha));
+					WorldGeometry.box(pose, buf, box, WorldGeometry.withAlpha(base, fillAlpha * entityAlpha));
 				}
 				drawWireBox(pose, buf, box, halfThick, lineCol);
+
+				if (drawVel) {
+					Vec3 vel = entity.getDeltaMovement();
+					if (vel.lengthSqr() > 1.0E-4) {
+						Vec3 center = box.getCenter();
+						Vec3 end = center.add(vel.scale(4.0));
+						drawBeam(pose, buf, center, end, halfThick * 0.85f, WorldGeometry.withAlpha(velRgb, entityAlpha));
+					}
+				}
 
 				if (entity instanceof LivingEntity) {
 					if (drawEye) {
 						double eyeY = box.minY + entity.getEyeHeight();
-						int eyeCol = WorldGeometry.withAlpha(EYE_LINE_COLOR, alpha);
+						int eyeCol = WorldGeometry.withAlpha(eyeRgb, entityAlpha);
 						drawHorizontalRing(pose, buf, box.minX - 0.004, box.maxX + 0.004, eyeY,
 								box.minZ - 0.004, box.maxZ + 0.004, halfThick * 0.9f, eyeCol);
 					}
 					if (drawLook) {
 						Vec3 eye = entity.getEyePosition(partial).subtract(cam);
-						Vec3 end = eye.add(entity.getViewVector(partial).scale(2.0));
-						int lookCol = WorldGeometry.withAlpha(LOOK_VECTOR_COLOR, alpha);
+						Vec3 end = eye.add(entity.getViewVector(partial).scale(lookLen));
+						int lookCol = WorldGeometry.withAlpha(lookRgb, entityAlpha);
 						drawBeam(pose, buf, eye, end, halfThick * 0.9f, lookCol);
 					}
 				}

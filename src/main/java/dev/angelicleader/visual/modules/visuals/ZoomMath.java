@@ -19,7 +19,15 @@ public final class ZoomMath {
 
 	/** Zoom factor after {@code wheel} scroll notches (positive = zoom in), clamped to [min, max]. */
 	public static double scroll(double factor, double wheel, double min, double max) {
-		double v = factor * Math.pow(SCROLL_STEP, wheel);
-		return Math.max(min, Math.min(max, v));
+		return scroll(factor, wheel, SCROLL_STEP, min, max);
+	}
+
+	/** Zoom factor after {@code wheel} scroll notches using a configurable step multiplier, clamped to [min, max]. */
+	public static double scroll(double factor, double wheel, double stepMultiplier, double min, double max) {
+		double safeStep = Math.max(1.01, stepMultiplier);
+		double lo = Math.min(min, max);
+		double hi = Math.max(min, max);
+		double v = factor * Math.pow(safeStep, wheel);
+		return Math.max(lo, Math.min(hi, v));
 	}
 }

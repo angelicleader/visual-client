@@ -4,6 +4,7 @@ import dev.angelicleader.visual.module.Category;
 import dev.angelicleader.visual.module.Module;
 import dev.angelicleader.visual.render.Render2D;
 import dev.angelicleader.visual.setting.BoolSetting;
+import dev.angelicleader.visual.setting.ColorSetting;
 import dev.angelicleader.visual.setting.NumberSetting;
 import dev.angelicleader.visual.util.ColorUtil;
 import net.minecraft.client.DeltaTracker;
@@ -13,20 +14,29 @@ import net.minecraft.client.player.LocalPlayer;
 
 /**
  * Stylized 2D screen overlays rendered via {@link Render2D} (Vulkan + OpenGL safe):
- * low-health crimson heartbeat vignette, sprint speed lines, dark vignette, and cinematic bars.
+ * low-health heartbeat vignette, sprint/flight speed lines, tinted vignette, and cinematic bars.
  */
 public class ScreenEffects extends Module {
-	private static final int SPEED_LINE_COUNT = 24;
 	private static final int CRIMSON = 0xFFC81428;
 
 	public final BoolSetting lowHealth = add(new BoolSetting("Low Health Vignette", true));
 	public final NumberSetting healthThreshold = add(new NumberSetting("Health Threshold", 8, 2, 16, 1, " HP").visibleWhen(lowHealth::isEnabled));
+	public final NumberSetting pulseSpeed = add(new NumberSetting("Pulse Speed", 1.0, 0.3, 2.5, 0.1, "x").visibleWhen(lowHealth::isEnabled));
+	public final ColorSetting lowHealthColor = add(new ColorSetting("Low Health Color", CRIMSON).visibleWhen(lowHealth::isEnabled));
 	public final BoolSetting speedLines = add(new BoolSetting("Sprint Speed Lines", true));
 	public final NumberSetting speedLineOpacity = add(new NumberSetting("Speed Line Opacity", 40, 10, 100, 5, "%").visibleWhen(speedLines::isEnabled));
+	public final NumberSetting speedLineCount = add(new NumberSetting("Speed Line Count", 24, 8, 48, 2).visibleWhen(speedLines::isEnabled));
+	public final NumberSetting speedLineLength = add(new NumberSetting("Speed Line Length", 100, 40, 200, 10, "%").visibleWhen(speedLines::isEnabled));
+	public final ColorSetting speedLineColor = add(new ColorSetting("Speed Line Color", 0xFFFFFFFF).visibleWhen(speedLines::isEnabled));
+	public final BoolSetting speedLinesFlight = add(new BoolSetting("Speed Lines in Flight", true).visibleWhen(speedLines::isEnabled));
 	public final BoolSetting darkVignette = add(new BoolSetting("Dark Vignette", false));
 	public final NumberSetting vignetteStrength = add(new NumberSetting("Vignette Strength", 45, 10, 90, 5, "%").visibleWhen(darkVignette::isEnabled));
+	public final NumberSetting vignetteDepth = add(new NumberSetting("Vignette Depth", 20, 8, 40, 2, "%").visibleWhen(darkVignette::isEnabled));
+	public final ColorSetting vignetteColor = add(new ColorSetting("Vignette Color", 0xFF000000).visibleWhen(darkVignette::isEnabled));
 	public final BoolSetting cinematicBars = add(new BoolSetting("Cinematic Bars", false));
 	public final NumberSetting barHeight = add(new NumberSetting("Bar Height", 10, 4, 22, 1, "%").visibleWhen(cinematicBars::isEnabled));
+	public final NumberSetting barOpacity = add(new NumberSetting("Bar Opacity", 100, 20, 100, 5, "%").visibleWhen(cinematicBars::isEnabled));
+	public final ColorSetting barColor = add(new ColorSetting("Bar Color", 0xFF000000).visibleWhen(cinematicBars::isEnabled));
 
 	private long lastNanos;
 	private float lowHealthAnim;
@@ -57,7 +67,8 @@ public class ScreenEffects extends Module {
 
 		if (darkVignette.isEnabled()) {
 			float strength = vignetteStrength.floatValue() / 100.0f;
-			drawEdgeVignette(g, w, h, 0xFF000000, strength * 0.72f, 0.20f);
+			float depth = vignetteDepth.floatValue() / 100.0f;
+			drawEdgeVignette(g, w, h, vignetteColor.argb(), strength * 0.72f, depth);
 		}
 
 		float targetLowHealth = lowHealth.isEnabled() && player.isAlive() && player.getHealth() > 0f
@@ -65,24 +76,27 @@ public class ScreenEffects extends Module {
 				: 0f;
 		lowHealthAnim = approach(lowHealthAnim, targetLowHealth, dt, 7.0f);
 		if (lowHealthAnim > 0.01f) {
-			float pulse = heartbeatPulse(timeSec, lowHealthAnim);
+			float pulse = heartbeatPulse(timeSec, lowHealthAnim, pulseSpeed.get());
 			float alpha = Math.min(0.78f, lowHealthAnim * (0.34f + 0.42f * pulse));
 			float depth = 0.16f + 0.09f * pulse;
-			drawEdgeVignette(g, w, h, CRIMSON, alpha, depth);
+			drawEdgeVignette(g, w, h, lowHealthColor.argb(), alpha, depth);
 		}
 
-		float targetSprint = speedLines.isEnabled() && player.isSprinting() ? 1.0f : 0.0f;
+		boolean fastMove = player.isSprinting() || (speedLinesFlight.isEnabled() && player.isFallFlying());
+		float targetSprint = speedLines.isEnabled() && fastMove ? 1.0f : 0.0f;
 		sprintAnim = approach(sprintAnim, targetSprint, dt, 9.0f);
 		if (sprintAnim > 0.01f) {
-			drawSpeedLines(g, w, h, sprintAnim * (speedLineOpacity.floatValue() / 100.0f), timeSec);
+			drawSpeedLines(g, w, h, sprintAnim * (speedLineOpacity.floatValue() / 100.0f),
+					speedLineCount.intValue(), speedLineLength.floatValue() / 100.0f, speedLineColor.argb(), timeSec);
 		}
 
 		float targetBars = cinematicBars.isEnabled() ? 1.0f : 0.0f;
 		cinematicAnim = approach(cinematicAnim, targetBars, dt, 8.0f);
 		if (cinematicAnim > 0.01f) {
 			float barH = h * (barHeight.floatValue() / 100.0f) * cinematicAnim;
-			Render2D.rect(g, 0, 0, w, barH, 0, 0xFF000000);
-			Render2D.rect(g, 0, h - barH, w, barH, 0, 0xFF000000);
+			int barCol = ColorUtil.withAlpha(barColor.argb(), Math.round((barOpacity.floatValue() / 100.0f) * 255f));
+			Render2D.rect(g, 0, 0, w, barH, 0, barCol);
+			Render2D.rect(g, 0, h - barH, w, barH, 0, barCol);
 		}
 	}
 
@@ -108,25 +122,27 @@ public class ScreenEffects extends Module {
 		Render2D.gradient(g, 0, h - ch, cw, ch, 0, clear, clear, clear, corner);
 	}
 
-	private static void drawSpeedLines(GuiGraphicsExtractor g, int w, int h, float opacity, double timeSec) {
+	private static void drawSpeedLines(GuiGraphicsExtractor g, int w, int h, float opacity,
+			int lineCount, float lenScale, int lineRgb, double timeSec) {
 		float cx = w / 2.0f;
 		float cy = h / 2.0f;
 		float diag = (float) Math.hypot(cx, cy);
 		float innerRadius = diag * 0.64f;
+		int count = Math.max(4, lineCount);
 
-		for (int i = 0; i < SPEED_LINE_COUNT; i++) {
+		for (int i = 0; i < count; i++) {
 			float seed = (float) ((i * 0.61803398875) % 1.0);
-			float angle = (float) ((i / (double) SPEED_LINE_COUNT) * Math.PI * 2.0 + (seed - 0.5) * 0.14);
+			float angle = (float) ((i / (double) count) * Math.PI * 2.0 + (seed - 0.5) * 0.14);
 			double phase = (timeSec * (2.6 + seed * 1.8) + i * 0.37) % 1.0;
 			float shimmer = (float) (0.45 + 0.55 * Math.sin(phase * Math.PI));
 			float radialOffset = (float) (phase * diag * 0.12);
 
 			float startR = innerRadius + radialOffset;
-			float len = diag * (0.20f + 0.14f * seed);
+			float len = diag * (0.20f + 0.14f * seed) * lenScale;
 			float thickness = 1.1f + 0.7f * seed;
 
-			int outerCol = ColorUtil.withAlpha(0xFFFFFFFF, Math.round(Math.max(0f, Math.min(1f, opacity * shimmer)) * 255f));
-			int innerCol = 0x00FFFFFF;
+			int outerCol = ColorUtil.withAlpha(lineRgb, Math.round(Math.max(0f, Math.min(1f, opacity * shimmer)) * 255f));
+			int innerCol = ColorUtil.withAlpha(lineRgb, 0);
 
 			g.pose().pushMatrix();
 			g.pose().translate(cx, cy);
@@ -147,7 +163,12 @@ public class ScreenEffects extends Module {
 
 	/** Pure helper: double-peak heartbeat curve in [0, 1] whose rate increases with severity. */
 	public static float heartbeatPulse(double timeSec, float severity) {
-		double rate = 1.1 + Math.max(0f, Math.min(1f, severity)) * 0.7;
+		return heartbeatPulse(timeSec, severity, 1.0);
+	}
+
+	/** Pure helper: double-peak heartbeat curve in [0, 1] with configurable speed multiplier. */
+	public static float heartbeatPulse(double timeSec, float severity, double speedMultiplier) {
+		double rate = (1.1 + Math.max(0f, Math.min(1f, severity)) * 0.7) * Math.max(0.1, speedMultiplier);
 		double cycle = (timeSec * rate) % 1.0;
 		if (cycle < 0) {
 			cycle += 1.0;

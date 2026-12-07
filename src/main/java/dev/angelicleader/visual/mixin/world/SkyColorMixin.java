@@ -19,8 +19,13 @@ public abstract class SkyColorMixin {
 			at = @At("RETURN"))
 	private void visualclient$skyColor(ClientLevel level, float partialTicks, Camera camera, SkyRenderState state, CallbackInfo ci) {
 		SkyColor sc = ModuleHooks.active(SkyColor.class);
-		if (sc != null && state.skybox == DimensionType.Skybox.OVERWORLD && state.skyColor != null) {
+		if (sc == null) {
+			return;
+		}
+		if (state.skybox == DimensionType.Skybox.OVERWORLD && state.skyColor != null) {
 			sc.apply(state);
+		} else if (sc.hideEndFlash.isEnabled()) {
+			state.endFlashIntensity = 0.0f;
 		}
 	}
 }
