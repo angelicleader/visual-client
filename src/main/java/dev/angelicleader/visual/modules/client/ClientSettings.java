@@ -23,6 +23,7 @@ public class ClientSettings extends Module {
 	public final NumberSetting panelOpacity = add(new NumberSetting("Panel Opacity", 96, 40, 100, 1, "%"));
 	public final BoolSetting toggleNotifications = add(new BoolSetting("Toggle Notifications", true));
 	public final BoolSetting preferVulkan = add(new BoolSetting("Prefer Vulkan", true));
+	public final BoolSetting liquidGlassGui = add(new BoolSetting("Liquid Glass", false));
 
 	public ClientSettings() {
 		super("Client", "Accent colour, UI scale, blur and graphics backend", Category.UTILITIES);

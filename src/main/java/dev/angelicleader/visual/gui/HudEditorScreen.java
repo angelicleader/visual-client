@@ -423,6 +423,14 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 	@Override
 	public void onClose() {
 		VisualClient.get().saveConfig();
-		minecraft.gui.setScreen(parent instanceof ClickGuiScreen ? new ClickGuiScreen() : parent);
+		Screen next;
+		if (parent instanceof LiquidGlassScreen) {
+			next = new LiquidGlassScreen();
+		} else if (parent instanceof ClickGuiScreen) {
+			next = new ClickGuiScreen();
+		} else {
+			next = parent;
+		}
+		minecraft.gui.setScreen(next);
 	}
 }

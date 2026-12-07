@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.angelicleader.visual.VisualClient;
 import dev.angelicleader.visual.gui.ClickGuiScreen;
 import dev.angelicleader.visual.gui.HudEditorScreen;
+import dev.angelicleader.visual.gui.LiquidGlassScreen;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import dev.angelicleader.visual.hud.HudModule;
 import dev.angelicleader.visual.module.Category;
 import dev.angelicleader.visual.module.Module;
@@ -346,6 +348,75 @@ public class VisualClientGameTest implements FabricClientGameTest {
 			ctx.setScreen(ClickGuiScreen::new);
 			ctx.waitTicks(10);
 			ctx.takeScreenshot("visual-09-clickgui-english");
+			ctx.setScreen(() -> null);
+			ctx.waitTicks(2);
+
+			// 10. Ultra213 Liquid Glass ClickGUI end-to-end flow:
+			// Trigger "Ultra213" via Fabric ALLOW_CHAT -> cancels send, enables liquidGlassGui, opens LiquidGlassScreen
+			ctx.runOnClient(mc -> VisualClient.get().notifications().clear());
+			boolean ultraAllowed = ctx.computeOnClient(mc ->
+					ClientSendMessageEvents.ALLOW_CHAT.invoker().allowSendChatMessage("Ultra213"));
+			check(!ultraAllowed, "Ultra213 chat message must be cancelled by UltraChatTrigger");
+			ctx.waitForScreen(LiquidGlassScreen.class);
+			check(ctx.computeOnClient(mc -> VisualClient.get().modules().get(ClientSettings.class).liquidGlassGui.isEnabled()),
+					"Ultra213 trigger did not enable ClientSettings.liquidGlassGui");
+			ctx.waitTicks(12);
+			ctx.takeScreenshot("liquid-01-main");
+
+			// Left-click a module card (Breadcrumbs) -> toggles ON, click again -> toggles OFF
+			float[] lgCard = ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen())
+					.cardBoundsGui(VisualClient.get().modules().get(Breadcrumbs.class)));
+			check(lgCard != null, "Breadcrumbs card bounds missing in LiquidGlassScreen");
+			boolean lgBcInitial = ctx.computeOnClient(mc -> VisualClient.get().modules().get(Breadcrumbs.class).isEnabled());
+			clickGui(ctx, lgCard[4], lgCard[5], InputConstants.MOUSE_BUTTON_LEFT);
+			check(ctx.computeOnClient(mc -> VisualClient.get().modules().get(Breadcrumbs.class).isEnabled()) == !lgBcInitial,
+					"Left-clicking Breadcrumbs in LiquidGlassScreen did not toggle it ON");
+			check(!ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen()).isSettingsOpen()),
+					"Left-clicking Breadcrumbs switch must not open LiquidGlassSheet");
+			clickGui(ctx, lgCard[4], lgCard[5], InputConstants.MOUSE_BUTTON_LEFT);
+			check(ctx.computeOnClient(mc -> VisualClient.get().modules().get(Breadcrumbs.class).isEnabled()) == lgBcInitial,
+					"Left-clicking Breadcrumbs a second time in LiquidGlassScreen did not toggle it OFF");
+
+			// Left-drag header -> moves LiquidGlassScreen smoothly
+			float[] lgWinBefore = ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen()).windowPosLayout());
+			float[] lgHdr = ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen()).headerDragPointGui());
+			dragGui(ctx, lgHdr[0], lgHdr[1], lgHdr[0] - 18, lgHdr[1] + 8);
+			float[] lgWinAfter = ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen()).windowPosLayout());
+			check(lgWinAfter[0] < lgWinBefore[0] - 25 && lgWinAfter[1] > lgWinBefore[1] + 10,
+					"Dragging LiquidGlassScreen header did not move window: before=(" + lgWinBefore[0] + "," + lgWinBefore[1]
+							+ ") after=(" + lgWinAfter[0] + "," + lgWinAfter[1] + ")");
+
+			// Right-click Breadcrumbs card -> opens floating Liquid Glass settings sheet without toggling
+			float[] lgCardMoved = ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen())
+					.cardBoundsGui(VisualClient.get().modules().get(Breadcrumbs.class)));
+			check(lgCardMoved != null, "Moved Breadcrumbs card bounds missing in LiquidGlassScreen");
+			clickGui(ctx, lgCardMoved[0] + lgCardMoved[2] * 0.25f, lgCardMoved[5], InputConstants.MOUSE_BUTTON_RIGHT);
+			ctx.runOnClient(mc -> VisualClient.get().notifications().clear());
+			ctx.waitTicks(10);
+			check(ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen()).isSettingsOpen()),
+					"Right-clicking Breadcrumbs in LiquidGlassScreen did not open settings sheet");
+			check(ctx.computeOnClient(mc -> VisualClient.get().modules().get(Breadcrumbs.class).isEnabled()) == lgBcInitial,
+					"Right-clicking Breadcrumbs in LiquidGlassScreen must not toggle it");
+			ctx.takeScreenshot("liquid-02-settings");
+
+			// Left-drag settings sheet header -> moves floating sheet independently
+			float[] sheetBefore = ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen()).settingsBoundsGui());
+			check(sheetBefore != null, "LiquidGlassSheet bounds missing");
+			dragGui(ctx, sheetBefore[4], sheetBefore[5], sheetBefore[4] + 30, sheetBefore[5] + 20);
+			float[] sheetAfter = ctx.computeOnClient(mc -> ((LiquidGlassScreen) mc.gui.screen()).settingsBoundsGui());
+			check(sheetAfter != null && sheetAfter[0] > sheetBefore[0] + 15 && sheetAfter[1] > sheetBefore[1] + 10,
+					"Dragging LiquidGlassSheet header did not move sheet: before=(" + sheetBefore[0] + "," + sheetBefore[1]
+							+ ") after=(" + (sheetAfter == null ? "null" : sheetAfter[0] + "," + sheetAfter[1]) + ")");
+
+			// Close screen and trigger "Ultra213" again -> toggles cleanly back to Classic GUI mode
+			ctx.setScreen(() -> null);
+			ctx.waitTicks(2);
+			boolean ultraAllowedBack = ctx.computeOnClient(mc ->
+					ClientSendMessageEvents.ALLOW_CHAT.invoker().allowSendChatMessage("Ultra213"));
+			check(!ultraAllowedBack, "Second Ultra213 chat trigger must also cancel outgoing chat");
+			ctx.waitForScreen(ClickGuiScreen.class);
+			check(!ctx.computeOnClient(mc -> VisualClient.get().modules().get(ClientSettings.class).liquidGlassGui.isEnabled()),
+					"Second Ultra213 trigger did not toggle back to Classic GUI mode");
 			ctx.setScreen(() -> null);
 
 			int hudCount = ctx.computeOnClient(mc -> {

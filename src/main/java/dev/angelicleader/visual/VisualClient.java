@@ -5,6 +5,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import dev.angelicleader.visual.config.BootstrapPrefs;
 import dev.angelicleader.visual.config.ConfigManager;
 import dev.angelicleader.visual.gui.ClickGuiScreen;
+import dev.angelicleader.visual.gui.LiquidGlassScreen;
+import dev.angelicleader.visual.gui.UltraChatTrigger;
 import dev.angelicleader.visual.hud.HudRenderer;
 import dev.angelicleader.visual.hud.TargetTracker;
 import dev.angelicleader.visual.module.Module;
@@ -38,6 +40,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
 import org.slf4j.Logger;
@@ -140,6 +143,7 @@ public final class VisualClient implements ClientModInitializer {
 		HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR, id("visuals_overlay"), VisualsUtilBatch::renderOverlay);
 
 		ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+		UltraChatTrigger.register(this::toggleLiquidGlassGui);
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			if (level.isClientSide()) {
 				targets.onAttack(entity);
@@ -154,11 +158,37 @@ public final class VisualClient implements ClientModInitializer {
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> saveConfig());
 	}
 
+	public Screen createClickGui() {
+		ClientSettings cs = modules.get(ClientSettings.class);
+		return cs != null && cs.liquidGlassGui.isEnabled()
+				? new LiquidGlassScreen()
+				: new ClickGuiScreen();
+	}
+
+	public boolean toggleLiquidGlassGui() {
+		ClientSettings cs = modules.get(ClientSettings.class);
+		if (cs == null) {
+			return false;
+		}
+		cs.liquidGlassGui.toggle();
+		boolean enabled = cs.liquidGlassGui.isEnabled();
+		saveConfig();
+		notifications.push(
+				dev.angelicleader.visual.gui.Lang.t("Visual GUI"),
+				dev.angelicleader.visual.gui.Lang.t(enabled ? "Liquid Glass enabled" : "Classic GUI enabled"),
+				enabled ? Notification.Type.SUCCESS : Notification.Type.INFO, 2800);
+		UltraChatTrigger.requestOpen();
+		return enabled;
+	}
+
 	private void onTick(Minecraft mc) {
 		while (clickGuiKey.consumeClick()) {
 			if (mc.gui.screen() == null) {
-				mc.gui.setScreen(new ClickGuiScreen());
+				mc.gui.setScreen(createClickGui());
 			}
+		}
+		if (mc.gui.screen() == null && UltraChatTrigger.consumePendingOpen()) {
+			mc.gui.setScreen(createClickGui());
 		}
 		if (mc.gui.screen() == null && mc.player != null) {
 			for (Module m : modules.getModules()) {
