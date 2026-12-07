@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -35,15 +36,22 @@ import java.util.Set;
 public class DamagePopups extends Module {
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1.0, 0.5, 2.5, 0.1));
 	public final NumberSetting duration = add(new NumberSetting("Duration", 1.2, 0.4, 3.0, 0.1, "s"));
+	public final NumberSetting opacity = add(new NumberSetting("Opacity", 100, 20, 100, 5, "%"));
+	public final NumberSetting riseHeight = add(new NumberSetting("Rise Height", 0.85, 0.20, 2.00, 0.05));
+	public final NumberSetting maxRange = add(new NumberSetting("Max Range", 48, 8, 96, 4));
+	public final NumberSetting minDelta = add(new NumberSetting("Min Change", 0.1, 0.1, 4.0, 0.1));
 	public final BoolSetting showHeals = add(new BoolSetting("Show Heals", true));
+	public final BoolSetting showGlow = add(new BoolSetting("Glow Backdrop", true));
+	public final BoolSetting critHighlight = add(new BoolSetting("Heavy Hit Boost", true));
+	public final BoolSetting playersOnly = add(new BoolSetting("Players Only", false));
+	public final BoolSetting includeSelf = add(new BoolSetting("Include Self", false));
 	public final ColorSetting damageColor = add(new ColorSetting("Damage Color", 0xFFFF4D5E));
-	public final ColorSetting healColor = add(new ColorSetting("Heal Color", 0xFF5BD08A));
+	public final ColorSetting healColor = add(new ColorSetting("Heal Color", 0xFF5BD08A).visibleWhen(() -> showHeals.isEnabled()));
 
-	private static final double TRACK_RANGE_SQ = 48.0 * 48.0;
 	private static final int MAX_POPUPS = 64;
 
 	private record Popup(double x, double y, double z, double driftX, double driftZ,
-			String text, boolean heal, long createdMs) {
+			String text, boolean heal, boolean heavy, long createdMs) {
 	}
 
 	private final Map<Integer, Float> lastHealth = new HashMap<>();
@@ -117,13 +125,23 @@ public class DamagePopups extends Module {
 
 		long now = System.currentTimeMillis();
 		long durMs = Math.max(100L, Math.round(duration.get() * 1000.0));
+		double rangeSq = maxRange.get() * maxRange.get();
+		float threshold = minDelta.floatValue();
+		boolean selfOk = includeSelf.isEnabled();
+		boolean onlyPlayers = playersOnly.isEnabled();
 		Set<Integer> seenIds = new HashSet<>();
 
 		for (Entity entity : level.entitiesForRendering()) {
-			if (!(entity instanceof LivingEntity living) || entity == player || living.isRemoved()) {
+			if (!(entity instanceof LivingEntity living) || living.isRemoved()) {
 				continue;
 			}
-			if (living.distanceToSqr(player) > TRACK_RANGE_SQ) {
+			if (entity == player && !selfOk) {
+				continue;
+			}
+			if (onlyPlayers && !(living instanceof Player)) {
+				continue;
+			}
+			if (living.distanceToSqr(player) > rangeSq) {
 				continue;
 			}
 			int id = living.getId();
@@ -132,10 +150,10 @@ public class DamagePopups extends Module {
 			Float prev = lastHealth.put(id, hp);
 			if (prev != null) {
 				float delta = hp - prev;
-				if (delta <= -0.1f) {
-					spawnPopup(living, delta, false, now);
-				} else if (delta >= 0.1f && showHeals.isEnabled()) {
-					spawnPopup(living, delta, true, now);
+				if (delta <= -threshold) {
+					spawnPopup(living, delta, false, Math.abs(delta) >= 6.0f, now);
+				} else if (delta >= threshold && showHeals.isEnabled()) {
+					spawnPopup(living, delta, true, false, now);
 				}
 			}
 		}
@@ -151,7 +169,7 @@ public class DamagePopups extends Module {
 		}
 	}
 
-	private void spawnPopup(LivingEntity target, float delta, boolean heal, long now) {
+	private void spawnPopup(LivingEntity target, float delta, boolean heal, boolean heavy, long now) {
 		double jx = (rng.nextDouble() - 0.5) * 0.45;
 		double jz = (rng.nextDouble() - 0.5) * 0.45;
 		double driftX = (rng.nextDouble() - 0.5) * 0.25;
@@ -161,7 +179,7 @@ public class DamagePopups extends Module {
 				target.getY() + target.getBbHeight() + 0.22,
 				target.getZ() + jz,
 				driftX, driftZ,
-				formatHealthDelta(delta), heal, now));
+				formatHealthDelta(delta), heal, heavy, now));
 		while (popups.size() > MAX_POPUPS) {
 			popups.removeFirst();
 		}
@@ -185,6 +203,10 @@ public class DamagePopups extends Module {
 		long now = System.currentTimeMillis();
 		long durMs = Math.max(100L, Math.round(duration.get() * 1000.0));
 		float baseScale = scale.floatValue();
+		float baseAlpha = opacity.floatValue() / 100f;
+		float riseScale = riseHeight.floatValue() / 0.85f;
+		boolean glowOn = showGlow.isEnabled();
+		boolean boostHeavy = critHighlight.isEnabled();
 		int dmgCol = damageColor.argb() | 0xFF000000;
 		int hlCol = healColor.argb() | 0xFF000000;
 		Vec3 cam = camera.pos;
@@ -198,21 +220,24 @@ public class DamagePopups extends Module {
 				if (p >= 1f) {
 					continue;
 				}
-				float alpha = popupAlpha(p);
+				float alpha = popupAlpha(p) * baseAlpha;
 				if (alpha <= 0.01f) {
 					continue;
 				}
-				float rise = popupRise(p);
-				float pxSize = 0.042f * popupScale(baseScale, p);
-				int col = popup.heal ? hlCol : dmgCol;
+				float rise = popupRise(p) * riseScale;
+				boolean isHeavy = boostHeavy && popup.heavy && !popup.heal;
+				float pxSize = 0.042f * popupScale(baseScale * (isHeavy ? 1.25f : 1.0f), p);
+				int col = popup.heal ? hlCol : (isHeavy ? WorldGeometry.lerpColor(dmgCol, 0xFFFFD166, 0.45f) : dmgCol);
 
 				float cx = (float) (popup.x + popup.driftX * p - cam.x);
 				float cy = (float) (popup.y + rise - cam.y);
 				float cz = (float) (popup.z + popup.driftZ * p - cam.z);
 
 				// Subtle luminous aura behind the 3D floating number
-				Visual3dGeo.glowOrb(pose, buf, cx + forward.x * 0.008f, cy + forward.y * 0.008f, cz + forward.z * 0.008f,
-						right, up, pxSize * 5.2f, col, alpha * 0.22f, 8);
+				if (glowOn) {
+					Visual3dGeo.glowOrb(pose, buf, cx + forward.x * 0.008f, cy + forward.y * 0.008f, cz + forward.z * 0.008f,
+							right, up, pxSize * 5.2f, col, alpha * 0.22f, 8);
+				}
 
 				// Crisp camera-facing 3D quad pixel-digits
 				Visual3dGeo.drawBillboardText(pose, buf, popup.text, cx, cy, cz, right, up, forward, pxSize, col, alpha);

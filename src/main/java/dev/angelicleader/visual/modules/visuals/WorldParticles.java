@@ -28,10 +28,17 @@ public class WorldParticles extends Module {
 	public final ModeSetting mode = add(new ModeSetting("Mode", "Fireflies", "Fireflies", "Snowflakes", "Sakura", "Stars"));
 	public final NumberSetting density = add(new NumberSetting("Density", 45, 10, 150, 5));
 	public final NumberSetting range = add(new NumberSetting("Range", 12, 4, 28, 1));
+	public final NumberSetting heightSpread = add(new NumberSetting("Vertical Span", 1.0, 0.4, 2.5, 0.1));
 	public final NumberSetting size = add(new NumberSetting("Size", 0.12, 0.04, 0.35, 0.01));
+	public final NumberSetting speed = add(new NumberSetting("Drift Speed", 1.0, 0.2, 3.0, 0.1));
+	public final NumberSetting wind = add(new NumberSetting("Wind Strength", 1.0, 0.0, 3.0, 0.1));
+	public final NumberSetting spinRate = add(new NumberSetting("Spin Speed", 1.0, 0.0, 3.0, 0.1));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 80, 10, 100, 5, "%"));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting color = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
+	public final BoolSetting shimmer = add(new BoolSetting("Shimmer", true));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting color = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
 
 	private static final class AmbientParticle {
 		double prevX, prevY, prevZ;
@@ -67,16 +74,21 @@ public class WorldParticles extends Module {
 		super("World Particles", "Ambient 3D floating particles around you", Category.VISUALS);
 	}
 
-	/** Smooth fade-in and fade-out envelope with sinusoidal shimmer for an ambient particle. */
+	/** Smooth fade-in and fade-out envelope with optional sinusoidal shimmer for an ambient particle. */
 	public static float envelopeAlpha(float age, int maxAge, float phase, float baseAlpha) {
+		return envelopeAlpha(age, maxAge, phase, baseAlpha, true);
+	}
+
+	/** Smooth fade-in and fade-out envelope with configurable shimmer for an ambient particle. */
+	public static float envelopeAlpha(float age, int maxAge, float phase, float baseAlpha, boolean shimmerEnabled) {
 		if (maxAge <= 0) {
 			return 0f;
 		}
 		float t = Math.max(0f, Math.min(1f, age / maxAge));
 		float fadeIn = Math.min(1f, t / 0.16f);
 		float fadeOut = Math.min(1f, (1f - t) / 0.22f);
-		float shimmer = 0.72f + 0.28f * (float) Math.sin(age * 0.16 + phase);
-		return Math.max(0f, Math.min(1f, baseAlpha * fadeIn * fadeOut * shimmer));
+		float shimmerMul = shimmerEnabled ? (0.72f + 0.28f * (float) Math.sin(age * 0.16 + phase)) : 1.0f;
+		return Math.max(0f, Math.min(1f, baseAlpha * fadeIn * fadeOut * shimmerMul));
 	}
 
 	@Override
@@ -93,9 +105,13 @@ public class WorldParticles extends Module {
 		}
 
 		double r = range.get();
-		double maxDistSq = (r * 1.3) * (r * 1.3);
+		double hSpread = heightSpread.get();
+		double maxDistSq = Math.max(r * 1.3, r * hSpread * 1.1) * Math.max(r * 1.3, r * hSpread * 1.1);
 		int targetCount = density.intValue();
 		String currentMode = mode.get();
+		double spdMul = speed.get();
+		double windMul = wind.get();
+		float spinMul = spinRate.floatValue();
 
 		Iterator<AmbientParticle> it = particles.iterator();
 		while (it.hasNext()) {
@@ -104,16 +120,16 @@ public class WorldParticles extends Module {
 			p.prevY = p.y;
 			p.prevZ = p.z;
 
-			double waveX = Math.sin(p.age * 0.08 + p.phase) * 0.012;
-			double waveZ = Math.cos(p.age * 0.07 + p.phase * 1.3) * 0.012;
+			double waveX = Math.sin(p.age * 0.08 + p.phase) * 0.012 * windMul;
+			double waveZ = Math.cos(p.age * 0.07 + p.phase * 1.3) * 0.012 * windMul;
 			double waveY = currentMode.equalsIgnoreCase("Fireflies") || currentMode.equalsIgnoreCase("Stars")
-					? Math.sin(p.age * 0.06 + p.phase * 0.7) * 0.010
+					? Math.sin(p.age * 0.06 + p.phase * 0.7) * 0.010 * spdMul
 					: 0.0;
 
-			p.x += p.vx + waveX;
-			p.y += p.vy + waveY;
-			p.z += p.vz + waveZ;
-			p.spin += p.spinSpeed;
+			p.x += p.vx * spdMul + waveX;
+			p.y += p.vy * spdMul + waveY;
+			p.z += p.vz * spdMul + waveZ;
+			p.spin += p.spinSpeed * spinMul;
 			p.age++;
 
 			double dx = p.x - player.getX();
@@ -127,14 +143,14 @@ public class WorldParticles extends Module {
 		// Spawn up to 4 per tick until reaching target density so particles emerge organically
 		int toSpawn = Math.min(4, targetCount - particles.size());
 		for (int i = 0; i < toSpawn; i++) {
-			particles.add(spawnAround(player, r, currentMode));
+			particles.add(spawnAround(player, r, hSpread, currentMode));
 		}
 		while (particles.size() > targetCount) {
 			particles.removeFirst();
 		}
 	}
 
-	private AmbientParticle spawnAround(LocalPlayer player, double r, String currentMode) {
+	private AmbientParticle spawnAround(LocalPlayer player, double r, double hSpread, String currentMode) {
 		double angle = rng.nextDouble() * Math.PI * 2.0;
 		double dist = Math.sqrt(rng.nextDouble()) * r;
 		double px = player.getX() + Math.cos(angle) * dist;
@@ -144,23 +160,23 @@ public class WorldParticles extends Module {
 		int maxAge = 90 + rng.nextInt(110);
 
 		if (currentMode.equalsIgnoreCase("Snowflakes")) {
-			py = player.getY() + 1.5 + rng.nextDouble() * (r * 0.65);
+			py = player.getY() + 1.5 + rng.nextDouble() * (r * 0.65 * hSpread);
 			vx = (rng.nextDouble() - 0.5) * 0.018;
 			vy = -(0.025 + rng.nextDouble() * 0.028);
 			vz = (rng.nextDouble() - 0.5) * 0.018;
 		} else if (currentMode.equalsIgnoreCase("Sakura")) {
-			py = player.getY() + 1.5 + rng.nextDouble() * (r * 0.65);
+			py = player.getY() + 1.5 + rng.nextDouble() * (r * 0.65 * hSpread);
 			vx = 0.022 + rng.nextDouble() * 0.02;
 			vy = -(0.018 + rng.nextDouble() * 0.018);
 			vz = (rng.nextDouble() - 0.5) * 0.02;
 		} else if (currentMode.equalsIgnoreCase("Stars")) {
-			py = player.getY() + 0.5 + rng.nextDouble() * (r * 0.7);
+			py = player.getY() + 0.5 + rng.nextDouble() * (r * 0.7 * hSpread);
 			vx = (rng.nextDouble() - 0.5) * 0.006;
 			vy = (rng.nextDouble() - 0.5) * 0.005;
 			vz = (rng.nextDouble() - 0.5) * 0.006;
 		} else {
 			// Fireflies
-			py = player.getY() - 0.5 + rng.nextDouble() * (r * 0.5);
+			py = player.getY() - 0.5 + rng.nextDouble() * (r * 0.5 * hSpread);
 			vx = (rng.nextDouble() - 0.5) * 0.018;
 			vy = (rng.nextDouble() - 0.45) * 0.012;
 			vz = (rng.nextDouble() - 0.5) * 0.018;
@@ -191,8 +207,12 @@ public class WorldParticles extends Module {
 		float baseSize = size.floatValue();
 		float baseAlpha = opacity.floatValue() / 100f;
 		String currentMode = mode.get();
+		boolean doShimmer = shimmer.isEnabled();
+		boolean isRainbow = rainbow.isEnabled();
+		float rbTime = (float) (((System.currentTimeMillis() / 1000.0) * 0.2 * rainbowSpeed.get()) % 1.0);
+		float spinMul = spinRate.floatValue();
 		int userColor = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
-		int renderColor = resolveModeColor(currentMode, userColor, useAccent.isEnabled());
+		int staticRenderColor = resolveModeColor(currentMode, userColor, useAccent.isEnabled());
 		Vector3f right = Visual3dGeo.cameraRight(camera);
 		Vector3f up = Visual3dGeo.cameraUp(camera);
 
@@ -200,15 +220,16 @@ public class WorldParticles extends Module {
 			Quaternionf petalQuat = new Quaternionf();
 			Vector3f tmp = new Vector3f();
 			for (AmbientParticle p : particles) {
-				float a = envelopeAlpha(p.age + pt, p.maxAge, p.phase, baseAlpha);
+				float a = envelopeAlpha(p.age + pt, p.maxAge, p.phase, baseAlpha, doShimmer);
 				if (a <= 0.008f) {
 					continue;
 				}
+				int renderColor = isRainbow ? FxGeometry.rainbow(rbTime + p.phase * 0.16f) : staticRenderColor;
 				float cx = (float) (Mth.lerp(pt, p.prevX, p.x) - cam.x);
 				float cy = (float) (Mth.lerp(pt, p.prevY, p.y) - cam.y);
 				float cz = (float) (Mth.lerp(pt, p.prevZ, p.z) - cam.z);
 				float r = baseSize * p.sizeMul;
-				float roll = p.spin + p.spinSpeed * pt;
+				float roll = p.spin + p.spinSpeed * spinMul * pt;
 
 				if (currentMode.equalsIgnoreCase("Snowflakes")) {
 					emitSnowflake(pose, buf, cx, cy, cz, right, up, r, roll, renderColor, a);

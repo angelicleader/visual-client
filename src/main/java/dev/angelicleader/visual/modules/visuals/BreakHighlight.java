@@ -29,14 +29,19 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public class BreakHighlight extends Module {
 	public final ModeSetting animation = add(new ModeSetting("Animation", "Expand", "Expand", "Shrink", "Rise", "Static"));
-	public final NumberSetting fillOpacity = add(new NumberSetting("Fill Opacity", 35, 5, 80, 5, "%"));
-	public final NumberSetting outlineOpacity = add(new NumberSetting("Outline Opacity", 90, 15, 100, 5, "%"));
-	public final BoolSetting useAccent = add(new BoolSetting("Start Accent", true));
-	public final ColorSetting startColor = add(new ColorSetting("Start Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
-	public final ColorSetting endColor = add(new ColorSetting("Finish Color", 0xFF4DE08A));
-	public final BoolSetting outerFrame = add(new BoolSetting("Outer Frame", true));
-
-	private static final long FADE_OUT_MS = 160L;
+	public final BoolSetting showFill = add(new BoolSetting("Show Fill", true));
+	public final NumberSetting fillOpacity = add(new NumberSetting("Fill Opacity", 35, 5, 80, 5, "%").visibleWhen(() -> showFill.isEnabled()));
+	public final BoolSetting showOutline = add(new BoolSetting("Show Outline", true));
+	public final NumberSetting outlineOpacity = add(new NumberSetting("Outline Opacity", 90, 15, 100, 5, "%").visibleWhen(() -> showOutline.isEnabled()));
+	public final NumberSetting lineWidth = add(new NumberSetting("Line Width", 0.012, 0.004, 0.030, 0.002).visibleWhen(() -> showOutline.isEnabled()));
+	public final NumberSetting fadeDuration = add(new NumberSetting("Fade Out", 160, 0, 500, 20, "ms"));
+	public final BoolSetting pulse = add(new BoolSetting("Pulse Glow", false));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Start Accent", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting startColor = add(new ColorSetting("Start Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting endColor = add(new ColorSetting("Finish Color", 0xFF4DE08A).visibleWhen(() -> !rainbow.isEnabled()));
+	public final BoolSetting outerFrame = add(new BoolSetting("Outer Frame", true).visibleWhen(() -> !animation.is("Static")));
 
 	private BlockPos activePos;
 	private AABB cachedBounds = new AABB(0, 0, 0, 1, 1, 1);
@@ -156,14 +161,15 @@ public class BreakHighlight extends Module {
 		if (activePos == null) {
 			return;
 		}
+		long fadeMs = fadeDuration.intValue();
 		float fade = 1f;
 		if (!miningNow) {
 			long elapsed = System.currentTimeMillis() - fadeStartMs;
-			if (elapsed >= FADE_OUT_MS) {
+			if (fadeMs <= 0L || elapsed >= fadeMs) {
 				activePos = null;
 				return;
 			}
-			fade = 1f - elapsed / (float) FADE_OUT_MS;
+			fade = 1f - elapsed / (float) fadeMs;
 		}
 
 		float prog = miningNow
@@ -172,15 +178,27 @@ public class BreakHighlight extends Module {
 		AABB animBox = animatedBox(cachedBounds, prog, animation.get()).inflate(0.003);
 		AABB fullBox = cachedBounds.inflate(0.004);
 
-		int cStart = FxGeometry.resolveColor(useAccent.isEnabled(), startColor.argb());
-		int cEnd = endColor.argb() | 0xFF000000;
-		int blended = WorldGeometry.lerpColor(cStart, cEnd, prog);
+		int blended;
+		if (rainbow.isEnabled()) {
+			float hue = (float) (((System.currentTimeMillis() / 1000.0) * 0.25 * rainbowSpeed.get() + prog * 0.25) % 1.0);
+			blended = FxGeometry.rainbow(hue);
+		} else {
+			int cStart = FxGeometry.resolveColor(useAccent.isEnabled(), startColor.argb());
+			int cEnd = endColor.argb() | 0xFF000000;
+			blended = WorldGeometry.lerpColor(cStart, cEnd, prog);
+		}
 
-		float fillA = (fillOpacity.floatValue() / 100f) * fade;
-		float lineA = (outlineOpacity.floatValue() / 100f) * fade;
+		float pulseMul = pulse.isEnabled()
+				? (0.78f + 0.22f * Mth.sin((System.currentTimeMillis() % 10_000L) / 1000f * 7.0f))
+				: 1.0f;
+		float fillA = (fillOpacity.floatValue() / 100f) * fade * pulseMul;
+		float lineA = (outlineOpacity.floatValue() / 100f) * fade * pulseMul;
 		int fillCol = WorldGeometry.withAlpha(blended, fillA);
 		int lineCol = WorldGeometry.withAlpha(WorldGeometry.lerpColor(blended, 0xFFFFFFFF, 0.25f), lineA);
 		int frameCol = WorldGeometry.withAlpha(blended, lineA * 0.42f);
+		boolean drawFill = showFill.isEnabled();
+		boolean drawLine = showOutline.isEnabled();
+		float beamW = lineWidth.floatValue();
 		boolean drawOuter = outerFrame.isEnabled() && !animation.is("Static");
 
 		Vec3 cam = camera.pos;
@@ -188,10 +206,14 @@ public class BreakHighlight extends Module {
 		ps.translate(activePos.getX() - cam.x, activePos.getY() - cam.y, activePos.getZ() - cam.z);
 
 		collector.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, buf) -> {
-			WorldGeometry.box(pose, buf, animBox, fillCol);
-			FxGeometry.boxWireframe(pose, buf, animBox, 0.012f, lineCol);
+			if (drawFill) {
+				WorldGeometry.box(pose, buf, animBox, fillCol);
+			}
+			if (drawLine) {
+				FxGeometry.boxWireframe(pose, buf, animBox, beamW, lineCol);
+			}
 			if (drawOuter) {
-				FxGeometry.boxWireframe(pose, buf, fullBox, 0.007f, frameCol);
+				FxGeometry.boxWireframe(pose, buf, fullBox, Math.max(0.004f, beamW * 0.6f), frameCol);
 			}
 		});
 	}

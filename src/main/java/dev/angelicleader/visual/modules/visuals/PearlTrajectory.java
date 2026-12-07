@@ -39,12 +39,19 @@ import java.util.List;
  */
 public class PearlTrajectory extends Module {
 	public final NumberSetting width = add(new NumberSetting("Width", 0.05, 0.02, 0.15, 0.01));
+	public final NumberSetting glow = add(new NumberSetting("Glow Strength", 2.3, 1.0, 4.0, 0.1));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 80, 10, 100, 5, "%"));
+	public final NumberSetting maxSteps = add(new NumberSetting("Simulation Steps", 160, 40, 260, 10));
 	public final BoolSetting showLandingRing = add(new BoolSetting("Show Landing Ring", true));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting color = add(new ColorSetting("Color", 0xFF5AC8FA).visibleWhen(() -> !useAccent.isEnabled()));
-
-	private static final int MAX_STEPS = 160;
+	public final NumberSetting landingScale = add(new NumberSetting("Landing Scale", 1.0, 0.4, 2.2, 0.1).visibleWhen(() -> showLandingRing.isEnabled()));
+	public final BoolSetting landingPulse = add(new BoolSetting("Landing Pulse", true).visibleWhen(() -> showLandingRing.isEnabled()));
+	public final BoolSetting showBows = add(new BoolSetting("Bows & Crossbows", true));
+	public final BoolSetting includePlayerVel = add(new BoolSetting("Player Momentum", true));
+	public final BoolSetting detectFluid = add(new BoolSetting("Fluid Drag", true));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting color = add(new ColorSetting("Color", 0xFF5AC8FA).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
 
 	/** Ballistic parameters for a supported vanilla projectile. */
 	public record ProjectileSpec(double speed, double gravity, double airDrag, double waterDrag, float pitchOffsetDeg) {
@@ -128,8 +135,9 @@ public class PearlTrajectory extends Module {
 		return new float[]{0f, 1f, 0f, 0f, 0f, 1f};
 	}
 
-	private static ProjectileSpec resolveActiveProjectile(LocalPlayer p, float partialTicks) {
-		if (p.isUsingItem()) {
+	private ProjectileSpec resolveActiveProjectile(LocalPlayer p, float partialTicks) {
+		boolean allowBows = showBows.isEnabled();
+		if (allowBows && p.isUsingItem()) {
 			ItemStack use = p.getUseItem();
 			Item item = use.getItem();
 			if (item instanceof BowItem) {
@@ -145,14 +153,14 @@ public class PearlTrajectory extends Module {
 			}
 		}
 
-		ProjectileSpec main = resolveHeldStack(p.getMainHandItem());
+		ProjectileSpec main = resolveHeldStack(p.getMainHandItem(), allowBows);
 		if (main != null) {
 			return main;
 		}
-		return resolveHeldStack(p.getOffhandItem());
+		return resolveHeldStack(p.getOffhandItem(), allowBows);
 	}
 
-	private static ProjectileSpec resolveHeldStack(ItemStack stack) {
+	private static ProjectileSpec resolveHeldStack(ItemStack stack, boolean allowBows) {
 		if (stack == null || stack.isEmpty()) {
 			return null;
 		}
@@ -163,7 +171,7 @@ public class PearlTrajectory extends Module {
 		if (item instanceof ThrowablePotionItem) {
 			return ProjectileSpec.POTION;
 		}
-		if (item instanceof CrossbowItem && CrossbowItem.isCharged(stack)) {
+		if (allowBows && item instanceof CrossbowItem && CrossbowItem.isCharged(stack)) {
 			return ProjectileSpec.CROSSBOW;
 		}
 		return null;
@@ -184,20 +192,22 @@ public class PearlTrajectory extends Module {
 		}
 
 		Vec3 eye = p.getEyePosition(pt);
-		Vec3 playerVel = p.getDeltaMovement();
+		Vec3 playerVel = includePlayerVel.isEnabled() ? p.getDeltaMovement() : Vec3.ZERO;
 		SimState state = initialState(eye.x, eye.y, eye.z,
 				p.getYRot(pt), p.getXRot(pt), spec,
 				playerVel.x, playerVel.y, playerVel.z, p.onGround());
 
+		int steps = maxSteps.intValue();
+		boolean checkFluid = detectFluid.isEnabled();
 		List<Vec3> points = new ArrayList<>(64);
 		points.add(state.pos());
 		Vec3 hitPos = null;
 		Direction hitFace = Direction.UP;
 
-		for (int i = 0; i < MAX_STEPS; i++) {
+		for (int i = 0; i < steps; i++) {
 			Vec3 prev = state.pos();
 			BlockPos bp = BlockPos.containing(prev.x, prev.y, prev.z);
-			boolean inWater = !level.getBlockState(bp).getFluidState().isEmpty();
+			boolean inWater = checkFluid && !level.getBlockState(bp).getFluidState().isEmpty();
 			SimState next = advance(state, spec, inWater);
 			Vec3 nextPos = next.pos();
 
@@ -221,15 +231,28 @@ public class PearlTrajectory extends Module {
 
 		Vec3 cam = camera.pos;
 		float halfW = width.floatValue() * 0.5f;
+		float glowMul = glow.floatValue();
 		float alpha = opacity.floatValue() / 100f;
-		int c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
-		int c2 = Visual3dGeo.brighten(c1, 0.45f);
+		double timeSec = System.currentTimeMillis() / 1000.0;
+		boolean isRainbow = rainbow.isEnabled();
+		float rbSpeed = rainbowSpeed.floatValue();
+		int c1;
+		int c2;
+		if (isRainbow) {
+			float hue = (float) ((timeSec * 0.25 * rbSpeed) % 1.0);
+			c1 = FxGeometry.rainbow(hue);
+			c2 = FxGeometry.rainbow(hue + 0.28f);
+		} else {
+			c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
+			c2 = Visual3dGeo.brighten(c1, 0.45f);
+		}
 		boolean landing = showLandingRing.isEnabled() && hitPos != null;
+		float ringScale = landingScale.floatValue();
+		boolean doPulse = landingPulse.isEnabled();
 		Vec3 finalHitPos = hitPos;
 		Direction finalHitFace = hitFace;
 		Vector3f camRight = Visual3dGeo.cameraRight(camera);
 		Vector3f camUp = Visual3dGeo.cameraUp(camera);
-		double timeSec = System.currentTimeMillis() / 1000.0;
 
 		collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, buf) -> {
 			int n = points.size();
@@ -242,13 +265,17 @@ public class PearlTrajectory extends Module {
 				// Fade in cleanly right next to the camera so first-person aim stays unobstructed
 				float startFade0 = Math.min(1f, i / 2.5f);
 				float startFade1 = Math.min(1f, (i + 1) / 2.5f);
-				int colA = WorldGeometry.withAlpha(Visual3dGeo.waveGradient(c1, c2, t0 - (float) (timeSec * 0.6)), alpha * startFade0);
-				int colB = WorldGeometry.withAlpha(Visual3dGeo.waveGradient(c1, c2, t1 - (float) (timeSec * 0.6)), alpha * startFade1);
+				int colA = isRainbow
+						? WorldGeometry.withAlpha(FxGeometry.rainbow(t0 * 0.8f - (float) (timeSec * 0.25 * rbSpeed)), alpha * startFade0)
+						: WorldGeometry.withAlpha(Visual3dGeo.waveGradient(c1, c2, t0 - (float) (timeSec * 0.6)), alpha * startFade0);
+				int colB = isRainbow
+						? WorldGeometry.withAlpha(FxGeometry.rainbow(t1 * 0.8f - (float) (timeSec * 0.25 * rbSpeed)), alpha * startFade1)
+						: WorldGeometry.withAlpha(Visual3dGeo.waveGradient(c1, c2, t1 - (float) (timeSec * 0.6)), alpha * startFade1);
 
 				Visual3dGeo.cameraRibbonSegment(pose, buf,
 						(float) (a.x - cam.x), (float) (a.y - cam.y), (float) (a.z - cam.z),
 						(float) (b.x - cam.x), (float) (b.y - cam.y), (float) (b.z - cam.z),
-						halfW, halfW, colA, colB, 2.3f);
+						halfW, halfW, colA, colB, glowMul);
 			}
 
 			if (landing) {
@@ -259,16 +286,16 @@ public class PearlTrajectory extends Module {
 				float oy = (float) (finalHitPos.y - cam.y) + ny * 0.018f;
 				float oz = (float) (finalHitPos.z - cam.z) + nz * 0.018f;
 				float[] basis = faceTangentBasis(finalHitFace);
-				float pulse = 0.88f + 0.12f * (float) Math.sin(timeSec * 5.0);
+				float pulse = doPulse ? (0.88f + 0.12f * (float) Math.sin(timeSec * 5.0)) : 1.0f;
 				float phase = (float) ((timeSec * 0.5) % 1.0);
 
 				Visual3dGeo.glowRing(pose, buf, ox, oy, oz,
 						basis[0], basis[1], basis[2], basis[3], basis[4], basis[5],
-						0.36f * pulse, 0.028f, 0.075f, 36, c1, c2, phase, alpha);
+						0.36f * ringScale * pulse, 0.028f * ringScale, 0.075f * ringScale, 36, c1, c2, phase, alpha);
 				Visual3dGeo.glowRing(pose, buf, ox, oy, oz,
 						basis[0], basis[1], basis[2], basis[3], basis[4], basis[5],
-						0.17f, 0.018f, 0.045f, 24, c2, c1, -phase * 1.4f, alpha * 0.85f);
-				Visual3dGeo.glowOrb(pose, buf, ox, oy, oz, camRight, camUp, 0.11f * pulse, c2, alpha * 0.8f, 10);
+						0.17f * ringScale, 0.018f * ringScale, 0.045f * ringScale, 24, c2, c1, -phase * 1.4f, alpha * 0.85f);
+				Visual3dGeo.glowOrb(pose, buf, ox, oy, oz, camRight, camUp, 0.11f * ringScale * pulse, c2, alpha * 0.8f, 10);
 			}
 		});
 	}

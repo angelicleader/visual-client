@@ -23,11 +23,18 @@ import java.util.Iterator;
 public class Footsteps extends Module {
 	public final NumberSetting size = add(new NumberSetting("Size", 0.35, 0.15, 0.90, 0.05));
 	public final NumberSetting duration = add(new NumberSetting("Duration", 1.2, 0.3, 4.0, 0.1, "s"));
+	public final NumberSetting stride = add(new NumberSetting("Step Spacing", 0.60, 0.25, 1.50, 0.05));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 75, 10, 100, 5, "%"));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting color = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
+	public final BoolSetting showPad = add(new BoolSetting("Footprint Pad", true));
+	public final BoolSetting showLandings = add(new BoolSetting("Landing Ring", true));
+	public final BoolSetting onlySprinting = add(new BoolSetting("Only Sprinting", false));
+	public final BoolSetting hideSneaking = add(new BoolSetting("Hide Sneaking", false));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting color = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting secondColor = add(new ColorSetting("Second Color", 0xFF5AC8FA).visibleWhen(() -> !rainbow.isEnabled()));
 
-	private static final double STEP_STRIDE = 0.62;
 	private static final double FOOT_LATERAL = 0.15;
 	private static final int MAX_STEPS = 48;
 
@@ -75,25 +82,30 @@ public class Footsteps extends Module {
 
 		long now = System.currentTimeMillis();
 		long durMs = Math.max(100L, Math.round(duration.get() * 1000.0));
+		double stepStride = stride.get();
 		double x = p.getX();
 		double y = p.getY() + 0.015;
 		double z = p.getZ();
 		float yawRad = p.getYRot() * Mth.DEG_TO_RAD;
+		boolean suppressed = (hideSneaking.isEnabled() && p.isCrouching())
+				|| (onlySprinting.isEnabled() && !p.isSprinting());
 
 		if (p.onGround()) {
 			if (!wasOnGround) {
-				// Soft landing ring under feet
-				addStep(new StepMark(x, y, z, yawRad, true, now));
+				if (!suppressed && showLandings.isEnabled()) {
+					// Soft landing ring under feet
+					addStep(new StepMark(x, y, z, yawRad, true, now));
+				}
 				distanceAccum = 0.0;
-			} else if (hasLastPos) {
+			} else if (hasLastPos && !suppressed) {
 				double dx = x - lastX;
 				double dz = z - lastZ;
 				double moved = Math.hypot(dx, dz);
 				if (moved < 4.0) {
 					distanceAccum += moved;
 				}
-				if (distanceAccum >= STEP_STRIDE) {
-					distanceAccum -= STEP_STRIDE;
+				if (distanceAccum >= stepStride) {
+					distanceAccum -= stepStride;
 					float stepYaw = moved > 1.0E-4 ? (float) Math.atan2(-dx, dz) : yawRad;
 					// Right vector perpendicular to movement heading
 					float rx = -Mth.cos(stepYaw);
@@ -152,8 +164,11 @@ public class Footsteps extends Module {
 		long durMs = Math.max(100L, Math.round(duration.get() * 1000.0));
 		float baseSize = size.floatValue();
 		float baseAlpha = opacity.floatValue() / 100f;
-		int c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
-		int c2 = Visual3dGeo.brighten(c1, 0.4f);
+		boolean drawPad = showPad.isEnabled();
+		boolean isRainbow = rainbow.isEnabled();
+		double rbSpeed = rainbowSpeed.get();
+		int c1Static = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
+		int c2Static = secondColor.argb() | 0xFF000000;
 		Vec3 cam = camera.pos;
 
 		collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, buf) -> {
@@ -166,6 +181,16 @@ public class Footsteps extends Module {
 				if (a <= 0.004f) {
 					continue;
 				}
+				int c1;
+				int c2;
+				if (isRainbow) {
+					float hue = (float) (((step.createdMs / 1000.0) * 0.22 * rbSpeed) % 1.0);
+					c1 = FxGeometry.rainbow(hue);
+					c2 = FxGeometry.rainbow(hue + 0.25f);
+				} else {
+					c1 = c1Static;
+					c2 = c2Static;
+				}
 				float sx = (float) (step.x - cam.x);
 				float sy = (float) (step.y - cam.y);
 				float sz = (float) (step.z - cam.z);
@@ -177,7 +202,7 @@ public class Footsteps extends Module {
 						28, c1, c2, p * 0.5f, a * 0.9f);
 
 				// Elongated soft glowing footprint pad oriented along step heading
-				if (!step.landing) {
+				if (drawPad && !step.landing) {
 					float fwdX = -Mth.sin(step.yawRad);
 					float fwdZ = Mth.cos(step.yawRad);
 					float rightX = -Mth.cos(step.yawRad);

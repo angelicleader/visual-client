@@ -40,13 +40,17 @@ public class LightOverlay extends Module {
 
 	public final NumberSetting range = add(new NumberSetting("Range", 12, 4, 24, 1));
 	public final NumberSetting verticalRange = add(new NumberSetting("Vertical Range", 6, 2, 12, 1));
+	public final NumberSetting scanInterval = add(new NumberSetting("Scan Interval", 4, 1, 20, 1, "t"));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 65, 15, 100, 5, "%"));
+	public final NumberSetting yOffset = add(new NumberSetting("Height Offset", 0.025, 0.005, 0.10, 0.005));
 	public final BoolSetting showNightSpawns = add(new BoolSetting("Show Night Spawns", true));
+	public final BoolSetting distanceFade = add(new BoolSetting("Distance Fade", true));
+	public final BoolSetting pulseAlways = add(new BoolSetting("Pulse Danger", false));
 	public final ModeSetting style = add(new ModeSetting("Style", "Cross", "Cross", "Tile", "Both"));
+	public final NumberSetting crossThickness = add(new NumberSetting("Cross Width", 0.045, 0.02, 0.10, 0.005).visibleWhen(() -> style.is("Cross") || style.is("Both")));
+	public final NumberSetting tileSize = add(new NumberSetting("Tile Size", 0.40, 0.20, 0.48, 0.02).visibleWhen(() -> style.is("Tile") || style.is("Both")));
 	public final ColorSetting alwaysColor = add(new ColorSetting("Always Spawn", 0xFFFF4D5E));
-	public final ColorSetting nightColor = add(new ColorSetting("Night Spawn", 0xFFFFC84D));
-
-	private static final int RESCAN_INTERVAL_TICKS = 4;
+	public final ColorSetting nightColor = add(new ColorSetting("Night Spawn", 0xFFFFC84D).visibleWhen(() -> showNightSpawns.isEnabled()));
 
 	private final List<SpawnSpot> spots = new ArrayList<>();
 	private int tickCounter;
@@ -79,7 +83,8 @@ public class LightOverlay extends Module {
 			spots.clear();
 			return;
 		}
-		if (tickCounter++ % RESCAN_INTERVAL_TICKS != 0 && !spots.isEmpty()) {
+		int interval = Math.max(1, scanInterval.intValue());
+		if (tickCounter++ % interval != 0 && !spots.isEmpty()) {
 			return;
 		}
 		rescan(p, level);
@@ -155,27 +160,37 @@ public class LightOverlay extends Module {
 		Vec3 cam = camera.pos;
 		float maxR = range.floatValue();
 		float baseAlpha = opacity.floatValue() / 100f;
+		float elev = yOffset.floatValue();
+		boolean doFade = distanceFade.isEnabled();
+		boolean doPulse = pulseAlways.isEnabled();
+		float pulseMul = doPulse
+				? (0.68f + 0.32f * (float) Math.sin((System.currentTimeMillis() % 10_000L) / 1000.0 * 6.0))
+				: 1.0f;
 		int colAlways = alwaysColor.argb() | 0xFF000000;
 		int colNight = nightColor.argb() | 0xFF000000;
 		boolean drawTile = style.is("Tile") || style.is("Both");
 		boolean drawCross = style.is("Cross") || style.is("Both");
+		float halfThick = crossThickness.floatValue();
+		float pad = tileSize.floatValue();
 
 		collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, buf) -> {
 			for (SpawnSpot s : snapshot) {
 				float cx = (float) (s.x() + 0.5 - cam.x);
-				float cy = (float) (s.y() + 0.025 - cam.y);
+				float cy = (float) (s.y() + elev - cam.y);
 				float cz = (float) (s.z() + 0.5 - cam.z);
 
 				float dist = (float) Math.hypot(cx, cz);
-				float fade = 1f - Math.max(0f, (dist - maxR * 0.72f) / Math.max(1f, maxR * 0.28f));
+				float fade = doFade
+						? (1f - Math.max(0f, (dist - maxR * 0.72f) / Math.max(1f, maxR * 0.28f)))
+						: 1.0f;
 				if (fade <= 0.03f) {
 					continue;
 				}
-				int base = s.state() == SpawnState.ALWAYS ? colAlways : colNight;
-				float a = baseAlpha * fade;
+				boolean always = s.state() == SpawnState.ALWAYS;
+				int base = always ? colAlways : colNight;
+				float a = baseAlpha * fade * (always ? pulseMul : 1.0f);
 
 				if (drawTile) {
-					float pad = 0.40f;
 					int tileCol = WorldGeometry.withAlpha(base, a * (drawCross ? 0.35f : 0.55f));
 					FxGeometry.quad(pose, buf,
 							cx - pad, cy, cz - pad,
@@ -186,7 +201,6 @@ public class LightOverlay extends Module {
 				}
 				if (drawCross) {
 					float arm = 0.33f;
-					float halfThick = 0.045f;
 					int crossCol = WorldGeometry.withAlpha(base, a);
 					float cyUp = cy + 0.004f;
 					// Diagonal 1: (-arm, -arm) -> (+arm, +arm)

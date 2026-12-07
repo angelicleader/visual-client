@@ -24,8 +24,16 @@ public class TargetEsp extends Module {
 	public final NumberSetting radius = add(new NumberSetting("Radius", 0.70, 0.30, 1.80, 0.05));
 	public final NumberSetting speed = add(new NumberSetting("Speed", 1.2, 0.2, 4.0, 0.1));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 80, 10, 100, 5, "%"));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting color = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting color = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting secondColor = add(new ColorSetting("Second Color", 0xFF5AC8FA).visibleWhen(() -> !rainbow.isEnabled()));
+	public final BoolSetting hurtFlash = add(new BoolSetting("Hurt Flash", true));
+	public final NumberSetting jelloThickness = add(new NumberSetting("Ring Thickness", 1.0, 0.4, 2.5, 0.1).visibleWhen(() -> mode.is("Jello Ring")));
+	public final NumberSetting ghostCount = add(new NumberSetting("Ghost Count", 3, 2, 6, 1).visibleWhen(() -> mode.is("Ghosts")));
+	public final NumberSetting ghostTrail = add(new NumberSetting("Trail Length", 14, 4, 24, 2).visibleWhen(() -> mode.is("Ghosts")));
+	public final NumberSetting crownPeaks = add(new NumberSetting("Crown Peaks", 6, 3, 12, 1).visibleWhen(() -> mode.is("Crown")));
 
 	private static final int RING_SEGMENTS = 52;
 	private static final float TWO_PI = (float) (Math.PI * 2.0);
@@ -41,7 +49,13 @@ public class TargetEsp extends Module {
 
 	/** Local offset {@code [x, y, z]} of orbiting ghost {@code index} (0..2) around a target. */
 	public static float[] ghostOffset(double timeSec, double speed, int index, float r, float entityHeight) {
-		double angle = timeSec * speed * 2.6 + index * (Math.PI * 2.0 / 3.0);
+		return ghostOffset(timeSec, speed, index, 3, r, entityHeight);
+	}
+
+	/** Local offset {@code [x, y, z]} of orbiting ghost {@code index} out of {@code total} around a target. */
+	public static float[] ghostOffset(double timeSec, double speed, int index, int total, float r, float entityHeight) {
+		int n = Math.max(1, total);
+		double angle = timeSec * speed * 2.6 + index * (Math.PI * 2.0 / n);
 		double yWave = Math.sin(timeSec * speed * 1.9 + index * 2.1);
 		float x = (float) (Math.cos(angle) * r);
 		float z = (float) (Math.sin(angle) * r);
@@ -66,30 +80,44 @@ public class TargetEsp extends Module {
 		float h = Math.max(0.5f, target.getBbHeight());
 		float spd = speed.floatValue();
 		float alpha = opacity.floatValue() / 100f;
-		int c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
-		int c2 = Visual3dGeo.brighten(c1, 0.42f);
 		double timeSec = System.currentTimeMillis() / 1000.0;
+
+		int c1;
+		int c2;
+		if (rainbow.isEnabled()) {
+			float hue = (float) ((timeSec * 0.22 * rainbowSpeed.get()) % 1.0);
+			c1 = FxGeometry.rainbow(hue);
+			c2 = FxGeometry.rainbow(hue + 0.22f);
+		} else {
+			c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
+			c2 = secondColor.argb() | 0xFF000000;
+		}
+		if (hurtFlash.isEnabled() && target.hurtTime > 0) {
+			float flash = Math.min(1f, target.hurtTime / 10f);
+			c1 = WorldGeometry.lerpColor(c1, 0xFFFF3B4E, flash * 0.75f);
+			c2 = WorldGeometry.lerpColor(c2, 0xFFFF9AA2, flash * 0.75f);
+		}
 
 		PoseStack ps = new PoseStack();
 		ps.translate(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
 
 		String currentMode = mode.get();
 		if (currentMode.equalsIgnoreCase("Jello Ring")) {
-			submitJelloRing(collector, ps, r, h, spd, alpha, c1, c2, timeSec);
+			submitJelloRing(collector, ps, r, h, spd, alpha, jelloThickness.floatValue(), c1, c2, timeSec);
 		} else if (currentMode.equalsIgnoreCase("Ghosts")) {
-			submitGhosts(collector, ps, camera, r, h, spd, alpha, c1, c2, timeSec);
+			submitGhosts(collector, ps, camera, r, h, spd, alpha, ghostCount.intValue(), ghostTrail.intValue(), c1, c2, timeSec);
 		} else {
-			submitCrown(collector, ps, r, h, spd, alpha, c1, c2, timeSec);
+			submitCrown(collector, ps, r, h, spd, alpha, crownPeaks.intValue(), c1, c2, timeSec);
 		}
 	}
 
 	private static void submitJelloRing(SubmitNodeCollector collector, PoseStack ps,
-			float r, float h, float spd, float alpha, int c1, int c2, double timeSec) {
+			float r, float h, float spd, float alpha, float thicknessMul, int c1, int c2, double timeSec) {
 		double phaseArg = timeSec * spd * 2.4;
 		float yCenter = h * (0.5f + 0.42f * (float) Math.sin(phaseArg));
 		float velocitySign = (float) Math.cos(phaseArg); // positive = rising, negative = falling
 		float trailDir = -velocitySign; // glow ribbon trails behind movement direction
-		float ribbonSpan = h * (0.16f + 0.24f * Math.abs(velocitySign));
+		float ribbonSpan = h * (0.16f + 0.24f * Math.abs(velocitySign)) * (0.6f + 0.4f * thicknessMul);
 		float gradPhase = (float) ((timeSec * spd * 0.45) % 1.0);
 
 		collector.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, buf) -> {
@@ -127,27 +155,26 @@ public class TargetEsp extends Module {
 			}
 
 			// Crisp horizontal glowing halo ring right on the wave crest
-			Visual3dGeo.horizontalGlowRing(pose, buf, 0f, yCenter, 0f, r, 0.022f, 0.075f,
+			Visual3dGeo.horizontalGlowRing(pose, buf, 0f, yCenter, 0f, r, 0.022f * thicknessMul, 0.075f * thicknessMul,
 					RING_SEGMENTS, c1, c2, gradPhase, alpha * 0.95f);
 		});
 	}
 
 	private static void submitGhosts(SubmitNodeCollector collector, PoseStack ps, CameraRenderState camera,
-			float r, float h, float spd, float alpha, int c1, int c2, double timeSec) {
+			float r, float h, float spd, float alpha, int ghosts, int trailSteps, int c1, int c2, double timeSec) {
 		Vector3f right = Visual3dGeo.cameraRight(camera);
 		Vector3f up = Visual3dGeo.cameraUp(camera);
-		int trailSteps = 14;
 		double trailDt = 0.032;
 
 		collector.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, buf) -> {
-			for (int g = 0; g < 3; g++) {
-				int ghostColor = Visual3dGeo.waveGradient(c1, c2, g / 3f + (float) (timeSec * 0.25));
-				float[] head = ghostOffset(timeSec, spd, g, r, h);
+			for (int g = 0; g < ghosts; g++) {
+				int ghostColor = Visual3dGeo.waveGradient(c1, c2, g / (float) ghosts + (float) (timeSec * 0.25));
+				float[] head = ghostOffset(timeSec, spd, g, ghosts, r, h);
 
 				// Trailing glowing wisp orbs along past helix positions
 				for (int s = trailSteps; s >= 1; s--) {
 					float frac = 1f - (s / (float) (trailSteps + 1));
-					float[] tp = ghostOffset(timeSec - s * trailDt, spd, g, r, h);
+					float[] tp = ghostOffset(timeSec - s * trailDt, spd, g, ghosts, r, h);
 					float orbR = 0.045f + 0.095f * frac * frac;
 					Visual3dGeo.glowOrb(pose, buf, tp[0], tp[1], tp[2], right, up, orbR, ghostColor, alpha * 0.58f * frac * frac, 10);
 				}
@@ -183,12 +210,11 @@ public class TargetEsp extends Module {
 	}
 
 	private static void submitCrown(SubmitNodeCollector collector, PoseStack ps,
-			float r, float h, float spd, float alpha, int c1, int c2, double timeSec) {
+			float r, float h, float spd, float alpha, int peaks, int c1, int c2, double timeSec) {
 		float crownY = h + 0.24f + 0.045f * (float) Math.sin(timeSec * spd * 2.5);
 		float crownR = r * 0.68f;
 		float rot = (float) (timeSec * spd * 1.4);
 		float gradPhase = (float) ((timeSec * spd * 0.35) % 1.0);
-		int peaks = 6;
 
 		collector.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, buf) -> {
 			// Glowing floating halo base ring

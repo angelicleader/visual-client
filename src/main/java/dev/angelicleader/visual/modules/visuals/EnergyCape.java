@@ -21,11 +21,17 @@ import net.minecraft.world.phys.Vec3;
 public class EnergyCape extends Module {
 	public final NumberSetting length = add(new NumberSetting("Length", 1.15, 0.6, 1.8, 0.05));
 	public final NumberSetting width = add(new NumberSetting("Width", 0.56, 0.35, 0.9, 0.02));
+	public final NumberSetting flare = add(new NumberSetting("Bottom Flare", 0.22, 0.0, 0.60, 0.02));
 	public final NumberSetting waveSpeed = add(new NumberSetting("Wave Speed", 1.4, 0.4, 3.0, 0.1));
+	public final NumberSetting waveAmplitude = add(new NumberSetting("Wave Depth", 1.0, 0.0, 2.5, 0.1));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 70, 10, 100, 5, "%"));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting topColor = add(new ColorSetting("Top Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
-	public final ColorSetting bottomColor = add(new ColorSetting("Bottom Color", 0xFF5AC8FA));
+	public final BoolSetting shimmer = add(new BoolSetting("Energy Shimmer", true));
+	public final BoolSetting edgeTrim = add(new BoolSetting("Glowing Trim", true));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting topColor = add(new ColorSetting("Top Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting bottomColor = add(new ColorSetting("Bottom Color", 0xFF5AC8FA).visibleWhen(() -> !rainbow.isEnabled()));
 	public final BoolSetting firstPerson = add(new BoolSetting("First Person", false));
 
 	private static final int ROWS = 12;
@@ -88,6 +94,12 @@ public class EnergyCape extends Module {
 	 */
 	public static float[] computeCapeOffset(float rowT, float colU, double horizSpeed, double vertVel,
 			float phaseRad, float capeLength) {
+		return computeCapeOffset(rowT, colU, horizSpeed, vertVel, phaseRad, capeLength, 1.0f);
+	}
+
+	/** Pure-Java cape vertex displacement with configurable ripple wave amplitude multiplier. */
+	public static float[] computeCapeOffset(float rowT, float colU, double horizSpeed, double vertVel,
+			float phaseRad, float capeLength, float waveAmpMul) {
 		float t = Math.max(0f, Math.min(1f, rowT));
 		// Base rest tilt (gentle drape behind back) + speed lift + falling updraft
 		double speedFactor = Math.min(1.0, horizSpeed / 0.28);
@@ -102,7 +114,7 @@ public class EnergyCape extends Module {
 		float down = dist * (float) Math.cos(angle);
 
 		// Traveling wave from shoulders (pinned at t=0) to bottom hem
-		float waveAmp = (0.025f + 0.075f * (float) speedFactor) * t * t;
+		float waveAmp = (0.025f + 0.075f * (float) speedFactor) * t * t * waveAmpMul;
 		float ripple = (float) Math.sin(phaseRad - t * 5.2f + colU * 1.35f)
 				+ 0.45f * (float) Math.cos(phaseRad * 1.6f - t * 8.5f - colU * 2.1f);
 		back += ripple * waveAmp;
@@ -139,12 +151,19 @@ public class EnergyCape extends Module {
 
 		float len = length.floatValue();
 		float halfW = width.floatValue() * 0.5f;
+		float flareAmt = flare.floatValue();
+		float waveAmpMul = waveAmplitude.floatValue();
 		float alpha = opacity.floatValue() / 100f;
-		int cTop = FxGeometry.resolveColor(useAccent.isEnabled(), topColor.argb());
-		int cBot = bottomColor.argb() | 0xFF000000;
+		boolean doShimmer = shimmer.isEnabled();
+		boolean doTrim = edgeTrim.isEnabled();
+		boolean isRainbow = rainbow.isEnabled();
+		double timeSec = (System.currentTimeMillis() % 120_000L) / 1000.0;
+		float rbHue = (float) ((timeSec * 0.22 * rainbowSpeed.get()) % 1.0);
+		int cTop = isRainbow ? FxGeometry.rainbow(rbHue) : FxGeometry.resolveColor(useAccent.isEnabled(), topColor.argb());
+		int cBot = isRainbow ? FxGeometry.rainbow(rbHue + 0.35f) : (bottomColor.argb() | 0xFF000000);
 		double hSpd = smoothHorizSpeed;
 		double vVel = smoothVertVel;
-		float phase = (float) ((System.currentTimeMillis() % 120_000L) / 1000.0 * waveSpeed.get() * (2.6 + hSpd * 8.0));
+		float phase = (float) (timeSec * waveSpeed.get() * (2.6 + hSpd * 8.0));
 
 		// Precompute grid vertices
 		float[][] gx = new float[ROWS + 1][COLS + 1];
@@ -154,28 +173,31 @@ public class EnergyCape extends Module {
 
 		for (int r = 0; r <= ROWS; r++) {
 			float rt = r / (float) ROWS;
-			// Slight flare toward the bottom hem
-			float rowHalfW = halfW * (0.88f + 0.22f * rt);
-			int rowBaseCol = WorldGeometry.lerpColor(cTop, cBot, rt);
-			// Energy shimmer pulse running down the cape
-			float shimmer = (Mth.sin(phase * 0.85f - rt * 5.0f) + 1f) * 0.5f;
-			int rowCol = WorldGeometry.lerpColor(rowBaseCol, 0xFFFFFFFF, shimmer * 0.22f);
+			// Configurable flare toward the bottom hem
+			float rowHalfW = halfW * (0.88f + flareAmt * rt);
+			int rowBaseCol = isRainbow ? FxGeometry.rainbow(rbHue + rt * 0.42f) : WorldGeometry.lerpColor(cTop, cBot, rt);
+			// Optional energy shimmer pulse running down the cape
+			int rowCol = rowBaseCol;
+			if (doShimmer) {
+				float shimmerVal = (Mth.sin(phase * 0.85f - rt * 5.0f) + 1f) * 0.5f;
+				rowCol = WorldGeometry.lerpColor(rowBaseCol, 0xFFFFFFFF, shimmerVal * 0.22f);
+			}
 			// Slightly brighter hem trim, softer fade near shoulder attachment
 			float rowAlpha = alpha * (0.72f + 0.28f * (float) Math.sin(rt * Math.PI * 0.85f + 0.2f));
-			if (r == ROWS) {
-				rowCol = WorldGeometry.lerpColor(cBot, 0xFFFFFFFF, 0.35f);
+			if (doTrim && r == ROWS) {
+				rowCol = WorldGeometry.lerpColor(rowBaseCol, 0xFFFFFFFF, 0.35f);
 				rowAlpha = Math.min(1f, alpha * 1.05f);
 			}
 
 			for (int c = 0; c <= COLS; c++) {
 				float u = (c / (float) COLS) * 2f - 1f;
-				float[] off = computeCapeOffset(rt, u, hSpd, vVel, phase, len);
+				float[] off = computeCapeOffset(rt, u, hSpd, vVel, phase, len, waveAmpMul);
 				float lateral = u * rowHalfW;
 				gx[r][c] = backX * off[0] + rightX * lateral;
 				gy[r][c] = -off[1];
 				gz[r][c] = backZ * off[0] + rightZ * lateral;
-				// Subtle edge glow accent on outer vertical borders
-				float edgeBoost = Math.abs(u) > 0.85f ? 0.15f : 0f;
+				// Optional edge glow accent on outer vertical borders
+				float edgeBoost = (doTrim && Math.abs(u) > 0.85f) ? 0.15f : 0f;
 				int vertCol = edgeBoost > 0f ? WorldGeometry.lerpColor(rowCol, 0xFFFFFFFF, edgeBoost) : rowCol;
 				gc[r][c] = WorldGeometry.withAlpha(vertCol, rowAlpha);
 			}

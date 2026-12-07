@@ -20,9 +20,15 @@ public class Halo extends Module {
 	public final NumberSetting thickness = add(new NumberSetting("Thickness", 0.06, 0.02, 0.20, 0.01));
 	public final NumberSetting height = add(new NumberSetting("Height", 0.22, 0.05, 0.80, 0.02));
 	public final NumberSetting bobbing = add(new NumberSetting("Bobbing", 0.05, 0.00, 0.20, 0.01));
+	public final NumberSetting spinSpeed = add(new NumberSetting("Spin Speed", 1.0, 0.0, 4.0, 0.1));
+	public final NumberSetting tilt = add(new NumberSetting("Tilt", 0, -35, 35, 1, "°"));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 80, 10, 100, 5, "%"));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting color = add(new ColorSetting("Color", 0xFFFFE169).visibleWhen(() -> !useAccent.isEnabled()));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting color = add(new ColorSetting("Color", 0xFFFFE169).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting secondColor = add(new ColorSetting("Second Color", 0xFFFFF4B8).visibleWhen(() -> !rainbow.isEnabled()));
+	public final BoolSetting doubleRing = add(new BoolSetting("Double Ring", false));
 	public final BoolSetting firstPerson = add(new BoolSetting("First Person", false));
 
 	private static final int SEGMENTS = 56;
@@ -55,23 +61,48 @@ public class Halo extends Module {
 		float halfW = thickness.floatValue() * 0.5f;
 		float glow = halfW * 1.9f;
 		float alpha = opacity.floatValue() / 100f;
-		int c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
-		int c2 = Visual3dGeo.brighten(c1, 0.55f);
-		float spinPhase = (float) ((timeSec * 0.35) % 1.0);
+		int c1;
+		int c2;
+		if (rainbow.isEnabled()) {
+			float hue = (float) ((timeSec * 0.22 * rainbowSpeed.get()) % 1.0);
+			c1 = FxGeometry.rainbow(hue);
+			c2 = FxGeometry.rainbow(hue + 0.25f);
+		} else {
+			c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), color.argb());
+			c2 = secondColor.argb() | 0xFF000000;
+		}
+		float spin = spinSpeed.floatValue();
+		float spinPhase = (float) ((timeSec * 0.35 * spin) % 1.0);
+		float tiltRad = (float) Math.toRadians(tilt.get());
+		float bodyYawRad = Mth.rotLerp(camera.cameraEntityPartialTicks, p.yBodyRotO, p.yBodyRot) * Mth.DEG_TO_RAD;
+		float[] basis = OrbitRings.tiltedBasis(tiltRad, bodyYawRad);
+		float ux = basis[0], uy = basis[1], uz = basis[2];
+		float vx = basis[3], vy = basis[4], vz = basis[5];
+		// Normal n = u x v
+		float nx = uy * vz - uz * vy;
+		float ny = uz * vx - ux * vz;
+		float nz = ux * vy - uy * vx;
+		boolean showDouble = doubleRing.isEnabled();
 
 		collector.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, buf) -> {
-			// Primary horizontal glowing halo disc with inner & outer neon bloom
-			Visual3dGeo.horizontalGlowRing(pose, buf, 0f, 0f, 0f, r, halfW, glow, SEGMENTS, c1, c2, spinPhase, alpha);
+			// Primary glowing halo disc with inner & outer neon bloom
+			Visual3dGeo.glowRing(pose, buf, 0f, 0f, 0f, ux, uy, uz, vx, vy, vz, r, halfW, glow, SEGMENTS, c1, c2, spinPhase, alpha);
 
-			// Subtle vertical luminous rim so the halo stays crisp and dimensional even when viewed side-on
+			// Subtle vertical luminous rim along ring normal so the halo stays crisp side-on
 			float rimH = halfW * 0.85f;
 			for (int i = 0; i < SEGMENTS; i++) {
 				float t0 = i / (float) SEGMENTS;
 				float t1 = (i + 1) / (float) SEGMENTS;
 				float a0 = t0 * TWO_PI;
 				float a1 = t1 * TWO_PI;
-				float x0 = Mth.cos(a0) * r, z0 = Mth.sin(a0) * r;
-				float x1 = Mth.cos(a1) * r, z1 = Mth.sin(a1) * r;
+				float cos0 = Mth.cos(a0), sin0 = Mth.sin(a0);
+				float cos1 = Mth.cos(a1), sin1 = Mth.sin(a1);
+				float x0 = (ux * cos0 + vx * sin0) * r;
+				float y0 = (uy * cos0 + vy * sin0) * r;
+				float z0 = (uz * cos0 + vz * sin0) * r;
+				float x1 = (ux * cos1 + vx * sin1) * r;
+				float y1 = (uy * cos1 + vy * sin1) * r;
+				float z1 = (uz * cos1 + vz * sin1) * r;
 
 				int base0 = Visual3dGeo.waveGradient(c1, c2, t0 + spinPhase);
 				int base1 = Visual3dGeo.waveGradient(c1, c2, t1 + spinPhase);
@@ -80,8 +111,25 @@ public class Halo extends Module {
 				int zero0 = WorldGeometry.withAlpha(base0, 0f);
 				int zero1 = WorldGeometry.withAlpha(base1, 0f);
 
-				Visual3dGeo.quad(pose, buf, x0, 0f, z0, mid0, x1, 0f, z1, mid1, x1, rimH, z1, zero1, x0, rimH, z0, zero0);
-				Visual3dGeo.quad(pose, buf, x0, -rimH, z0, zero0, x1, -rimH, z1, zero1, x1, 0f, z1, mid1, x0, 0f, z0, mid0);
+				Visual3dGeo.quad(pose, buf,
+						x0, y0, z0, mid0,
+						x1, y1, z1, mid1,
+						x1 + nx * rimH, y1 + ny * rimH, z1 + nz * rimH, zero1,
+						x0 + nx * rimH, y0 + ny * rimH, z0 + nz * rimH, zero0);
+				Visual3dGeo.quad(pose, buf,
+						x0 - nx * rimH, y0 - ny * rimH, z0 - nz * rimH, zero0,
+						x1 - nx * rimH, y1 - ny * rimH, z1 - nz * rimH, zero1,
+						x1, y1, z1, mid1,
+						x0, y0, z0, mid0);
+			}
+
+			// Optional elevated counter-spinning companion halo ring
+			if (showDouble) {
+				float sep = Math.max(0.06f, halfW * 2.4f);
+				Visual3dGeo.glowRing(pose, buf,
+						nx * sep, ny * sep, nz * sep,
+						ux, uy, uz, vx, vy, vz,
+						r * 0.72f, halfW * 0.65f, glow * 0.7f, 44, c2, c1, -spinPhase * 1.4f, alpha * 0.68f);
 			}
 		});
 	}

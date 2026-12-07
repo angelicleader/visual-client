@@ -32,9 +32,13 @@ public class Breadcrumbs extends Module {
 	public final NumberSetting stepSpacing = add(new NumberSetting("Step Spacing", 0.45, 0.15, 2.0, 0.05, "m"));
 	public final NumberSetting verticalOffset = add(new NumberSetting("Vertical Offset", 0.15, 0.0, 1.5, 0.05));
 	public final NumberSetting lineWidth = add(new NumberSetting("Width", 0.035, 0.015, 0.1, 0.005));
+	public final BoolSetting glowLayer = add(new BoolSetting("Outer Glow", true));
 	public final BoolSetting showNodes = add(new BoolSetting("Diamond Nodes", true));
+	public final NumberSetting nodeSpacing = add(new NumberSetting("Node Spacing", 1.6, 0.4, 6.0, 0.2, "m").visibleWhen(() -> showNodes.isEnabled()));
+	public final NumberSetting nodeScale = add(new NumberSetting("Node Size", 1.0, 0.5, 2.5, 0.1).visibleWhen(() -> showNodes.isEnabled()));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 75, 10, 100, 5, "%"));
 	public final ModeSetting colorMode = add(new ModeSetting("Color Mode", "Accent", "Accent", "Gradient", "Rainbow", "Custom"));
+	public final NumberSetting colorSpeed = add(new NumberSetting("Color Speed", 1.0, 0.0, 4.0, 0.1).visibleWhen(() -> !colorMode.is("Custom")));
 	public final ColorSetting firstColor = add(new ColorSetting("First Color", 0xFFB48CFF)
 			.visibleWhen(() -> colorMode.is("Gradient") || colorMode.is("Custom")));
 	public final ColorSetting secondColor = add(new ColorSetting("Second Color", 0xFF5AC8FA)
@@ -167,14 +171,16 @@ public class Breadcrumbs extends Module {
 		float yOff = verticalOffset.floatValue();
 		float halfW = lineWidth.floatValue() * 0.5f;
 		float alpha = opacity.floatValue() / 100f;
+		boolean glow = glowLayer.isEnabled();
 		boolean nodes = showNodes.isEnabled();
+		float nScale = nodeScale.floatValue();
 		String mode = colorMode.get();
 		int accent = FxGeometry.resolveColor(true, firstColor.argb());
 		int c1 = firstColor.argb();
 		int c2 = secondColor.argb();
-		float timePhase = (System.currentTimeMillis() % 6000L) / 6000f;
+		float timePhase = (float) (((System.currentTimeMillis() / 6000.0) * colorSpeed.get()) % 1.0);
 		float spinRad = (System.currentTimeMillis() % 3200L) / 3200f * (float) (Math.PI * 2.0);
-		int nodeStep = Math.max(1, Math.round(1.6f / Math.max(0.15f, stepSpacing.floatValue())));
+		int nodeStep = Math.max(1, Math.round(nodeSpacing.floatValue() / Math.max(0.15f, stepSpacing.floatValue())));
 
 		collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, buf) -> {
 			for (int i = 0; i < n - 1; i++) {
@@ -197,16 +203,18 @@ public class Breadcrumbs extends Module {
 				float bz = (float) (b.z - cam.z);
 
 				// Outer soft glow beam
-				FxGeometry.beam(pose, buf, ax, ay, az, bx, by, bz, halfW * 1.9f,
-						WorldGeometry.withAlpha(baseA, alpha * 0.30f * fadeA),
-						WorldGeometry.withAlpha(baseB, alpha * 0.30f * fadeB));
+				if (glow) {
+					FxGeometry.beam(pose, buf, ax, ay, az, bx, by, bz, halfW * 1.9f,
+							WorldGeometry.withAlpha(baseA, alpha * 0.30f * fadeA),
+							WorldGeometry.withAlpha(baseB, alpha * 0.30f * fadeB));
+				}
 				// Crisp bright inner beam
 				FxGeometry.beam(pose, buf, ax, ay, az, bx, by, bz, halfW,
 						WorldGeometry.withAlpha(baseA, alpha * fadeA),
 						WorldGeometry.withAlpha(baseB, alpha * fadeB));
 
 				if (nodes && i > 0 && i % nodeStep == 0) {
-					float nodeSize = Math.max(0.055f, halfW * 2.4f);
+					float nodeSize = Math.max(0.055f, halfW * 2.4f) * nScale;
 					int topCol = WorldGeometry.withAlpha(WorldGeometry.lerpColor(baseA, 0xFFFFFFFF, 0.35f), alpha * fadeA);
 					int botCol = WorldGeometry.withAlpha(baseA, alpha * 0.75f * fadeA);
 					FxGeometry.diamond(pose, buf, ax, ay + 0.04f, az, nodeSize, spinRad + i * 0.55f, topCol, botCol);

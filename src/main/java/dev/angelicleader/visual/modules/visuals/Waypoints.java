@@ -50,7 +50,12 @@ public class Waypoints extends Module {
 
 	public final NumberSetting beamHeight = add(new NumberSetting("Beam Height", 64, 12, 160, 4));
 	public final NumberSetting beamWidth = add(new NumberSetting("Width", 0.35, 0.1, 1.0, 0.05));
+	public final NumberSetting maxDistance = add(new NumberSetting("Max Distance", 512, 64, 1536, 32, "m"));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 65, 10, 100, 5, "%"));
+	public final NumberSetting pulseSpeed = add(new NumberSetting("Pulse Speed", 1.0, 0.0, 3.0, 0.1));
+	public final BoolSetting showGroundRing = add(new BoolSetting("Ground Ring", true));
+	public final BoolSetting showDiamonds = add(new BoolSetting("Floating Diamonds", true));
+	public final NumberSetting markerScale = add(new NumberSetting("Marker Size", 1.0, 0.4, 2.5, 0.1).visibleWhen(() -> showDiamonds.isEnabled()));
 	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
 	public final BoolSetting addHereAction = add(new BoolSetting("Add Waypoint Here", false));
@@ -59,7 +64,6 @@ public class Waypoints extends Module {
 	public final BindSetting removeKey = add(new BindSetting("Remove Key", BindSetting.NONE));
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-	private static final double MAX_RENDER_DIST_SQ = 512.0 * 512.0;
 
 	private final List<Waypoint> waypoints = new ArrayList<>();
 	private boolean loaded;
@@ -314,18 +318,24 @@ public class Waypoints extends Module {
 		Vec3 cam = camera.pos;
 		float h = beamHeight.floatValue();
 		float baseW = beamWidth.floatValue();
+		double maxDist = maxDistance.get();
+		double maxDistSq = maxDist * maxDist;
 		float alpha = opacity.floatValue() / 100f;
+		float pSpeed = pulseSpeed.floatValue();
+		boolean drawRing = showGroundRing.isEnabled();
+		boolean drawDiamonds = showDiamonds.isEnabled();
+		float mScale = markerScale.floatValue();
 		boolean globalAccent = useAccent.isEnabled();
 		int overrideCol = FxGeometry.resolveColor(globalAccent, color.argb());
 		double timeSec = (System.currentTimeMillis() % 120_000L) / 1000.0;
-		float spin = (float) (timeSec * 1.9);
-		float bob = Mth.sin((float) (timeSec * 2.8)) * 0.22f;
+		float spin = (float) (timeSec * 1.9 * pSpeed);
+		float bob = pSpeed > 0f ? Mth.sin((float) (timeSec * 2.8 * pSpeed)) * 0.22f : 0f;
 
 		collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, buf) -> {
 			for (int idx = 0; idx < active.size(); idx++) {
 				Waypoint wp = active.get(idx);
 				double distSq = wp.distanceToSqr(cam.x, cam.y, cam.z);
-				if (distSq > MAX_RENDER_DIST_SQ) {
+				if (distSq > maxDistSq) {
 					continue;
 				}
 				float dist = (float) Math.sqrt(distSq);
@@ -350,20 +360,24 @@ public class Waypoints extends Module {
 						WorldGeometry.withAlpha(baseCol, alpha * 0.28f),
 						WorldGeometry.withAlpha(baseCol, 0.0f));
 
-				// Ground pulse ring at waypoint feet
-				float pulse = 0.85f + 0.2f * Mth.sin((float) (timeSec * 3.0 + idx));
-				FxGeometry.ring(pose, buf, wx, wy + 0.04f, wz,
-						rAura * 0.9f * pulse, rAura * 1.75f * pulse, 24,
-						WorldGeometry.withAlpha(brightCol, alpha * 0.75f),
-						WorldGeometry.withAlpha(baseCol, 0.0f));
+				// Optional ground pulse ring at waypoint feet
+				if (drawRing) {
+					float pulse = pSpeed > 0f ? (0.85f + 0.2f * Mth.sin((float) (timeSec * 3.0 * pSpeed + idx))) : 1.0f;
+					FxGeometry.ring(pose, buf, wx, wy + 0.04f, wz,
+							rAura * 0.9f * pulse, rAura * 1.75f * pulse, 24,
+							WorldGeometry.withAlpha(brightCol, alpha * 0.75f),
+							WorldGeometry.withAlpha(baseCol, 0.0f));
+				}
 
-				// Rotating floating diamond marker near eye level + crown diamond at beam crest
-				float markerSize = Math.max(0.28f, baseW * 0.95f) * (1f + Math.min(1.4f, dist / 100f));
-				int topCol = WorldGeometry.withAlpha(brightCol, Math.min(1f, alpha * 1.1f));
-				int botCol = WorldGeometry.withAlpha(baseCol, alpha * 0.85f);
-				FxGeometry.diamond(pose, buf, wx, wy + 2.3f + bob, wz, markerSize, spin + idx, topCol, botCol);
-				FxGeometry.diamond(pose, buf, wx, wy + Math.min(h, 18f) + bob * 1.5f, wz,
-						markerSize * 1.15f, -spin * 0.8f + idx, topCol, botCol);
+				// Optional rotating floating diamond markers
+				if (drawDiamonds) {
+					float markerSize = Math.max(0.28f, baseW * 0.95f) * mScale * (1f + Math.min(1.4f, dist / 100f));
+					int topCol = WorldGeometry.withAlpha(brightCol, Math.min(1f, alpha * 1.1f));
+					int botCol = WorldGeometry.withAlpha(baseCol, alpha * 0.85f);
+					FxGeometry.diamond(pose, buf, wx, wy + 2.3f + bob, wz, markerSize, spin + idx, topCol, botCol);
+					FxGeometry.diamond(pose, buf, wx, wy + Math.min(h, 18f) + bob * 1.5f, wz,
+							markerSize * 1.15f, -spin * 0.8f + idx, topCol, botCol);
+				}
 			}
 		});
 	}

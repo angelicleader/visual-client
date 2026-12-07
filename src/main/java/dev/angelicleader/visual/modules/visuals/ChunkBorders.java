@@ -25,13 +25,18 @@ import java.util.List;
 public class ChunkBorders extends Module {
 	public final NumberSetting radius = add(new NumberSetting("Chunk Radius", 1, 1, 2, 1));
 	public final NumberSetting height = add(new NumberSetting("Grid Height", 32, 8, 96, 4));
-	public final NumberSetting bandSpacing = add(new NumberSetting("Layer Spacing", 4, 2, 16, 2));
+	public final BoolSetting showHorizontalBands = add(new BoolSetting("Layer Bands", true));
+	public final NumberSetting bandSpacing = add(new NumberSetting("Layer Spacing", 4, 2, 16, 2).visibleWhen(() -> showHorizontalBands.isEnabled()));
+	public final BoolSetting highlightSections = add(new BoolSetting("16-Block Sections", true).visibleWhen(() -> showHorizontalBands.isEnabled()));
 	public final NumberSetting lineWidth = add(new NumberSetting("Line Width", 0.035, 0.015, 0.09, 0.005));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 65, 10, 100, 5, "%"));
 	public final BoolSetting subGrid = add(new BoolSetting("Sub-Chunk Lines", true));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting color = add(new ColorSetting("Grid Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
-	public final ColorSetting cornerColor = add(new ColorSetting("Corner Color", 0xFF5AC8FA));
+	public final NumberSetting subStep = add(new NumberSetting("Sub-Grid Step", 4, 2, 8, 2).visibleWhen(() -> subGrid.isEnabled()));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting color = add(new ColorSetting("Grid Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting cornerColor = add(new ColorSetting("Corner Color", 0xFF5AC8FA).visibleWhen(() -> !rainbow.isEnabled()));
 
 	public ChunkBorders() {
 		super("Chunk Grid", "Customizable glowing 3D chunk boundary grid", Category.VISUALS);
@@ -92,13 +97,24 @@ public class ChunkBorders extends Module {
 		int cz = cp.z();
 		int r = radius.intValue();
 		int h = height.intValue();
+		boolean drawBands = showHorizontalBands.isEnabled();
 		int spacing = bandSpacing.intValue();
+		boolean markSections = highlightSections.isEnabled();
 		float halfW = lineWidth.floatValue() * 0.5f;
 		float alpha = opacity.floatValue() / 100f;
 		boolean drawSub = subGrid.isEnabled();
+		int subInterval = Math.max(2, subStep.intValue());
 
-		int baseCol = FxGeometry.resolveColor(useAccent.isEnabled(), color.argb());
-		int cornerCol = cornerColor.argb() | 0xFF000000;
+		int baseCol;
+		int cornerCol;
+		if (rainbow.isEnabled()) {
+			float hue = (float) (((System.currentTimeMillis() / 1000.0) * 0.18 * rainbowSpeed.get()) % 1.0);
+			baseCol = FxGeometry.rainbow(hue);
+			cornerCol = FxGeometry.rainbow(hue + 0.30f);
+		} else {
+			baseCol = FxGeometry.resolveColor(useAccent.isEnabled(), color.argb());
+			cornerCol = cornerColor.argb() | 0xFF000000;
+		}
 
 		int playerY = (int) Math.floor(p.getY());
 		int minY = Math.max(level.getMinY(), playerY - h / 2);
@@ -141,7 +157,7 @@ public class ChunkBorders extends Module {
 				int cMid = WorldGeometry.withAlpha(baseCol, alpha * 0.35f);
 				int cEnd = WorldGeometry.withAlpha(baseCol, 0.0f);
 				float subW = halfW * 0.65f;
-				for (int step = 4; step < 16; step += 4) {
+				for (int step = subInterval; step < 16; step += subInterval) {
 					float sx = curX0 + step - camX;
 					float sz = curZ0 + step - camZ;
 					// North & South walls
@@ -157,29 +173,31 @@ public class ChunkBorders extends Module {
 				}
 			}
 
-			// 3. Horizontal layer bands every bandSpacing blocks (emphasized at every 16-block section boundary)
-			int firstBandY = Math.floorDiv(minY + spacing - 1, spacing) * spacing;
-			for (int by = firstBandY; by <= maxY; by += spacing) {
-				float distNorm = Math.abs(by - midY) / halfSpanY;
-				float yFade = Math.max(0f, 1f - distNorm * distNorm);
-				if (yFade <= 0.02f) {
-					continue;
-				}
-				boolean sectionBoundary = Math.floorMod(by, 16) == 0;
-				float bandW = sectionBoundary ? halfW * 1.15f : halfW * 0.72f;
-				int bandBaseCol = sectionBoundary ? WorldGeometry.lerpColor(baseCol, cornerCol, 0.5f) : baseCol;
-				int bandCol = WorldGeometry.withAlpha(bandBaseCol, alpha * yFade * (sectionBoundary ? 0.9f : 0.55f));
-				float ry = by - camY;
+			// 3. Optional horizontal layer bands every bandSpacing blocks (emphasized at every 16-block section boundary)
+			if (drawBands) {
+				int firstBandY = Math.floorDiv(minY + spacing - 1, spacing) * spacing;
+				for (int by = firstBandY; by <= maxY; by += spacing) {
+					float distNorm = Math.abs(by - midY) / halfSpanY;
+					float yFade = Math.max(0f, 1f - distNorm * distNorm);
+					if (yFade <= 0.02f) {
+						continue;
+					}
+					boolean sectionBoundary = markSections && Math.floorMod(by, 16) == 0;
+					float bandW = sectionBoundary ? halfW * 1.15f : halfW * 0.72f;
+					int bandBaseCol = sectionBoundary ? WorldGeometry.lerpColor(baseCol, cornerCol, 0.5f) : baseCol;
+					int bandCol = WorldGeometry.withAlpha(bandBaseCol, alpha * yFade * (sectionBoundary ? 0.9f : 0.55f));
+					float ry = by - camY;
 
-				// Lines parallel to X along each Z chunk border
-				for (int gz = minZ; gz <= maxZ; gz += 16) {
-					float rz = gz - camZ;
-					FxGeometry.beam(pose, buf, minX - camX, ry, rz, maxX - camX, ry, rz, bandW, bandCol, bandCol);
-				}
-				// Lines parallel to Z along each X chunk border
-				for (int gx = minX; gx <= maxX; gx += 16) {
-					float rx = gx - camX;
-					FxGeometry.beam(pose, buf, rx, ry, minZ - camZ, rx, ry, maxZ - camZ, bandW, bandCol, bandCol);
+					// Lines parallel to X along each Z chunk border
+					for (int gz = minZ; gz <= maxZ; gz += 16) {
+						float rz = gz - camZ;
+						FxGeometry.beam(pose, buf, minX - camX, ry, rz, maxX - camX, ry, rz, bandW, bandCol, bandCol);
+					}
+					// Lines parallel to Z along each X chunk border
+					for (int gx = minX; gx <= maxX; gx += 16) {
+						float rx = gx - camX;
+						FxGeometry.beam(pose, buf, rx, ry, minZ - camZ, rx, ry, maxZ - camZ, bandW, bandCol, bandCol);
+					}
 				}
 			}
 		});

@@ -29,11 +29,16 @@ public class SwingArc extends Module {
 	public final NumberSetting radius = add(new NumberSetting("Radius", 1.55, 0.8, 3.0, 0.05));
 	public final NumberSetting thickness = add(new NumberSetting("Thickness", 0.34, 0.1, 0.8, 0.02));
 	public final NumberSetting sweepAngle = add(new NumberSetting("Sweep Angle", 125, 60, 180, 5, "°"));
+	public final NumberSetting rollAngle = add(new NumberSetting("Slash Tilt", 18, 0, 60, 2, "°"));
 	public final NumberSetting duration = add(new NumberSetting("Duration", 260, 120, 600, 20, "ms"));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 80, 10, 100, 5, "%"));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting firstColor = add(new ColorSetting("First Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
-	public final ColorSetting secondColor = add(new ColorSetting("Second Color", 0xFF5AC8FA));
+	public final BoolSetting alternateCombo = add(new BoolSetting("Alternate Combo", true));
+	public final BoolSetting doubleSlash = add(new BoolSetting("Inner Edge Glow", true));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting firstColor = add(new ColorSetting("First Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting secondColor = add(new ColorSetting("Second Color", 0xFF5AC8FA).visibleWhen(() -> !rainbow.isEnabled()));
 	public final BoolSetting firstPerson = add(new BoolSetting("First Person", true));
 
 	private static final int SEGMENTS = 28;
@@ -94,9 +99,12 @@ public class SwingArc extends Module {
 		// Anchor slightly below eye level so first-person crescent frames cleanly in front of the player
 		double oy = eye.y - 0.22;
 		float handDir = player.getMainArm() == HumanoidArm.RIGHT ? 1f : -1f;
-		// Alternate subtle diagonal tilt for stylish multi-hit combos
-		float rollDeg = ((slashCounter++ & 1) == 0 ? 18f : -16f) * handDir;
-		float sweepDir = (slashCounter & 1) == 0 ? handDir : -handDir;
+		float baseRoll = rollAngle.floatValue();
+		boolean alt = alternateCombo.isEnabled();
+		// Alternate subtle diagonal tilt for stylish multi-hit combos when enabled
+		int idx = slashCounter++;
+		float rollDeg = (alt ? ((idx & 1) == 0 ? baseRoll : -baseRoll * 0.9f) : baseRoll) * handDir;
+		float sweepDir = (alt && (idx & 1) == 1) ? -handDir : handDir;
 		float sweepRad = (float) Math.toRadians(sweepAngle.get());
 		slashes.add(new Slash(eye.x, oy, eye.z, player.getYRot(), player.getXRot(), rollDeg,
 				sweepDir, radius.floatValue(), thickness.floatValue(), sweepRad, now, duration.intValue()));
@@ -153,8 +161,17 @@ public class SwingArc extends Module {
 
 		Vec3 cam = camera.pos;
 		float baseAlpha = opacity.floatValue() / 100f;
-		int c1 = FxGeometry.resolveColor(useAccent.isEnabled(), firstColor.argb());
-		int c2 = secondColor.argb() | 0xFF000000;
+		boolean innerGlow = doubleSlash.isEnabled();
+		int c1;
+		int c2;
+		if (rainbow.isEnabled()) {
+			float hue = (float) (((now / 1000.0) * 0.25 * rainbowSpeed.get()) % 1.0);
+			c1 = FxGeometry.rainbow(hue);
+			c2 = FxGeometry.rainbow(hue + 0.30f);
+		} else {
+			c1 = FxGeometry.resolveColor(useAccent.isEnabled(), firstColor.argb());
+			c2 = secondColor.argb() | 0xFF000000;
+		}
 		List<Slash> snapshot = List.copyOf(slashes);
 
 		collector.submitCustomGeometry(new PoseStack(), RenderTypes.debugQuads(), (pose, buf) -> {
@@ -250,6 +267,21 @@ public class SwingArc extends Module {
 							ox + d1x * outerR, oy + d1y * outerR, oz + d1z * outerR,
 							ox + d1x * inR1, oy + d1y * inR1, oz + d1z * inR1,
 							inC0, outC0, outC1, inC1);
+
+					if (innerGlow) {
+						float hiIn0 = Math.max(0.15f, outerR - w0 * 0.28f);
+						float hiIn1 = Math.max(0.15f, outerR - w1 * 0.28f);
+						int white0 = WorldGeometry.withAlpha(0xFFFFFFFF, slashAlpha * 0.8f * edgeFade0);
+						int white1 = WorldGeometry.withAlpha(0xFFFFFFFF, slashAlpha * 0.8f * edgeFade1);
+						int fade0 = WorldGeometry.withAlpha(colCore0, 0f);
+						int fade1 = WorldGeometry.withAlpha(colCore1, 0f);
+						FxGeometry.quad(pose, buf,
+								ox + d0x * hiIn0, oy + d0y * hiIn0, oz + d0z * hiIn0,
+								ox + d0x * outerR, oy + d0y * outerR, oz + d0z * outerR,
+								ox + d1x * outerR, oy + d1y * outerR, oz + d1z * outerR,
+								ox + d1x * hiIn1, oy + d1y * hiIn1, oz + d1z * hiIn1,
+								fade0, white0, white1, fade1);
+					}
 				}
 			}
 		});

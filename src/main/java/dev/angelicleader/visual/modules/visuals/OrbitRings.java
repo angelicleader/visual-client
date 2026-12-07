@@ -18,14 +18,19 @@ import org.joml.Vector3f;
 
 /** Twin tilted Saturn-style glowing orbital rings rotating smoothly around the player. */
 public class OrbitRings extends Module {
+	public final NumberSetting ringCount = add(new NumberSetting("Ring Count", 2, 1, 3, 1));
 	public final NumberSetting radius = add(new NumberSetting("Radius", 0.95, 0.50, 2.00, 0.05));
+	public final NumberSetting thickness = add(new NumberSetting("Thickness", 1.0, 0.4, 2.5, 0.1));
+	public final NumberSetting heightOffset = add(new NumberSetting("Height Offset", 0.0, -0.6, 0.8, 0.05));
 	public final NumberSetting tilt = add(new NumberSetting("Tilt", 28, 5, 75, 1, "°"));
 	public final NumberSetting speed = add(new NumberSetting("Speed", 1.2, 0.2, 4.0, 0.1));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 75, 10, 100, 5, "%"));
 	public final BoolSetting orbNodes = add(new BoolSetting("Orb Nodes", true));
-	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true));
-	public final ColorSetting first = add(new ColorSetting("First Color", 0xFFB48CFF).visibleWhen(() -> !useAccent.isEnabled()));
-	public final ColorSetting second = add(new ColorSetting("Second Color", 0xFF5AC8FA));
+	public final BoolSetting rainbow = add(new BoolSetting("Rainbow", false));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> rainbow.isEnabled()));
+	public final BoolSetting useAccent = add(new BoolSetting("Accent Color", true).visibleWhen(() -> !rainbow.isEnabled()));
+	public final ColorSetting first = add(new ColorSetting("First Color", 0xFFB48CFF).visibleWhen(() -> !rainbow.isEnabled() && !useAccent.isEnabled()));
+	public final ColorSetting second = add(new ColorSetting("Second Color", 0xFF5AC8FA).visibleWhen(() -> !rainbow.isEnabled()));
 	public final BoolSetting firstPerson = add(new BoolSetting("First Person", false));
 
 	private static final int SEGMENTS = 64;
@@ -57,39 +62,64 @@ public class OrbitRings extends Module {
 		}
 		Vec3 pos = p.getPosition(camera.cameraEntityPartialTicks);
 		double timeSec = System.currentTimeMillis() / 1000.0;
+		int count = ringCount.intValue();
 		float r = radius.floatValue();
+		float thickMul = thickness.floatValue();
 		float tiltRad = tilt.floatValue() * Mth.DEG_TO_RAD;
 		float spd = speed.floatValue();
 		float alpha = opacity.floatValue() / 100f;
-		int c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), first.argb());
-		int c2 = second.argb() | 0xFF000000;
+		int c1;
+		int c2;
+		if (rainbow.isEnabled()) {
+			float hue = (float) ((timeSec * 0.22 * rainbowSpeed.get()) % 1.0);
+			c1 = FxGeometry.rainbow(hue);
+			c2 = FxGeometry.rainbow(hue + 0.30f);
+		} else {
+			c1 = Visual3dGeo.resolveColor(useAccent.isEnabled(), first.argb());
+			c2 = second.argb() | 0xFF000000;
+		}
 		boolean showOrbs = orbNodes.isEnabled();
 		Vector3f camRight = Visual3dGeo.cameraRight(camera);
 		Vector3f camUp = Visual3dGeo.cameraUp(camera);
 
 		PoseStack ps = new PoseStack();
-		ps.translate(pos.x - camera.pos.x, pos.y - camera.pos.y + p.getBbHeight() * 0.52f, pos.z - camera.pos.z);
+		ps.translate(pos.x - camera.pos.x, pos.y - camera.pos.y + p.getBbHeight() * 0.52f + heightOffset.floatValue(), pos.z - camera.pos.z);
 
 		float yawA = (float) (timeSec * spd * 0.85);
 		float yawB = (float) (-timeSec * spd * 0.72 + Math.PI * 0.5);
+		float yawC = (float) (timeSec * spd * 0.58 + Math.PI * 0.25);
 		float[] basisA = tiltedBasis(tiltRad, yawA);
 		float[] basisB = tiltedBasis(-tiltRad, yawB);
+		float[] basisC = tiltedBasis(tiltRad * 1.45f, yawC);
 		float phaseA = (float) ((timeSec * spd * 0.4) % 1.0);
 		float phaseB = (float) ((-timeSec * spd * 0.35) % 1.0);
+		float phaseC = (float) ((timeSec * spd * 0.48 + 0.5) % 1.0);
 
 		collector.submitCustomGeometry(ps, RenderTypes.debugQuads(), (pose, buf) -> {
 			// Ring 1
 			Visual3dGeo.glowRing(pose, buf, 0f, 0f, 0f,
 					basisA[0], basisA[1], basisA[2], basisA[3], basisA[4], basisA[5],
-					r, 0.022f, 0.065f, SEGMENTS, c1, c2, phaseA, alpha);
-			// Ring 2 (slightly different radius for clean depth separation)
-			Visual3dGeo.glowRing(pose, buf, 0f, 0f, 0f,
-					basisB[0], basisB[1], basisB[2], basisB[3], basisB[4], basisB[5],
-					r * 1.06f, 0.020f, 0.062f, SEGMENTS, c2, c1, phaseB, alpha * 0.92f);
-
+					r, 0.022f * thickMul, 0.065f * thickMul, SEGMENTS, c1, c2, phaseA, alpha);
 			if (showOrbs) {
 				emitRingOrbs(pose, buf, basisA, r, (float) (timeSec * spd * 1.9), c1, c2, alpha, camRight, camUp);
-				emitRingOrbs(pose, buf, basisB, r * 1.06f, (float) (-timeSec * spd * 1.6 + 1.1), c2, c1, alpha, camRight, camUp);
+			}
+			// Ring 2 (slightly different radius for clean depth separation)
+			if (count >= 2) {
+				Visual3dGeo.glowRing(pose, buf, 0f, 0f, 0f,
+						basisB[0], basisB[1], basisB[2], basisB[3], basisB[4], basisB[5],
+						r * 1.06f, 0.020f * thickMul, 0.062f * thickMul, SEGMENTS, c2, c1, phaseB, alpha * 0.92f);
+				if (showOrbs) {
+					emitRingOrbs(pose, buf, basisB, r * 1.06f, (float) (-timeSec * spd * 1.6 + 1.1), c2, c1, alpha, camRight, camUp);
+				}
+			}
+			// Ring 3 (outer steep gyroscope ring)
+			if (count >= 3) {
+				Visual3dGeo.glowRing(pose, buf, 0f, 0f, 0f,
+						basisC[0], basisC[1], basisC[2], basisC[3], basisC[4], basisC[5],
+						r * 1.14f, 0.018f * thickMul, 0.056f * thickMul, SEGMENTS, c1, c2, phaseC, alpha * 0.84f);
+				if (showOrbs) {
+					emitRingOrbs(pose, buf, basisC, r * 1.14f, (float) (timeSec * spd * 1.45 + 2.2), c1, c2, alpha * 0.9f, camRight, camUp);
+				}
 			}
 		});
 	}

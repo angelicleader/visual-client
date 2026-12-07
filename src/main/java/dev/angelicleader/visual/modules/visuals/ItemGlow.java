@@ -25,12 +25,19 @@ import net.minecraft.world.phys.Vec3;
  */
 public class ItemGlow extends Module {
 	public final NumberSetting range = add(new NumberSetting("Range", 32, 8, 64, 4, "m"));
-	public final NumberSetting ringRadius = add(new NumberSetting("Ring Radius", 0.42, 0.2, 0.9, 0.04));
-	public final NumberSetting pillarHeight = add(new NumberSetting("Pillar Height", 1.1, 0.0, 3.0, 0.1));
+	public final BoolSetting showRing = add(new BoolSetting("Floor Ring", true));
+	public final NumberSetting ringRadius = add(new NumberSetting("Ring Radius", 0.42, 0.2, 0.9, 0.04).visibleWhen(() -> showRing.isEnabled()));
+	public final BoolSetting showPillar = add(new BoolSetting("Light Pillar", true));
+	public final NumberSetting pillarHeight = add(new NumberSetting("Pillar Height", 1.1, 0.0, 3.0, 0.1).visibleWhen(() -> showPillar.isEnabled()));
+	public final BoolSetting rarityHeightBoost = add(new BoolSetting("Rarity Pillar Boost", true).visibleWhen(() -> showPillar.isEnabled()));
+	public final NumberSetting pulseSpeed = add(new NumberSetting("Pulse Speed", 1.0, 0.0, 3.0, 0.1));
 	public final NumberSetting opacity = add(new NumberSetting("Opacity", 70, 10, 100, 5, "%"));
-	public final ModeSetting colorMode = add(new ModeSetting("Color Mode", "Rarity", "Rarity", "Accent", "Custom"));
+	public final ModeSetting colorMode = add(new ModeSetting("Color Mode", "Rarity", "Rarity", "Accent", "Custom", "Rainbow"));
+	public final NumberSetting rainbowSpeed = add(new NumberSetting("Rainbow Speed", 1.0, 0.2, 4.0, 0.1).visibleWhen(() -> colorMode.is("Rainbow")));
 	public final ColorSetting customColor = add(new ColorSetting("Color", 0xFFB48CFF).visibleWhen(() -> colorMode.is("Custom")));
 	public final BoolSetting groundedOnly = add(new BoolSetting("Grounded Only", false));
+	public final BoolSetting rareOnly = add(new BoolSetting("Rare+ Only", false));
+	public final BoolSetting distanceFade = add(new BoolSetting("Distance Fade", true));
 
 	public static final int COLOR_COMMON = 0xFFE6ECF8;
 	public static final int COLOR_UNCOMMON = 0xFFFFE066;
@@ -62,13 +69,20 @@ public class ItemGlow extends Module {
 		}
 		double maxR = range.get();
 		double maxRSq = maxR * maxR;
+		boolean drawRing = showRing.isEnabled();
 		float baseRadius = ringRadius.floatValue();
+		boolean drawPillar = showPillar.isEnabled();
 		float pillarH = pillarHeight.floatValue();
+		boolean boostRarity = rarityHeightBoost.isEnabled();
+		float pSpeed = pulseSpeed.floatValue();
 		float alpha = opacity.floatValue() / 100f;
 		String mode = colorMode.get();
+		float rbSpeed = rainbowSpeed.floatValue();
 		int accentCol = FxGeometry.resolveColor(true, customColor.argb());
 		int customCol = customColor.argb() | 0xFF000000;
 		boolean onlyGround = groundedOnly.isEnabled();
+		boolean onlyRare = rareOnly.isEnabled();
+		boolean doFade = distanceFade.isEnabled();
 		float partial = camera.cameraEntityPartialTicks;
 		Vec3 cam = camera.pos;
 		double timeSec = (System.currentTimeMillis() % 120_000L) / 1000.0;
@@ -85,19 +99,26 @@ public class ItemGlow extends Module {
 				if (stack.isEmpty()) {
 					continue;
 				}
+				if (onlyRare && stack.getRarity() == Rarity.COMMON) {
+					continue;
+				}
 				Vec3 pos = item.getPosition(partial);
 				double distSq = pos.distanceToSqr(cam);
 				if (distSq > maxRSq) {
 					continue;
 				}
 				float dist = (float) Math.sqrt(distSq);
-				float distFade = 1f - Math.max(0f, (dist - (float) maxR * 0.78f) / Math.max(1f, (float) maxR * 0.22f));
+				float distFade = doFade
+						? (1f - Math.max(0f, (dist - (float) maxR * 0.78f) / Math.max(1f, (float) maxR * 0.22f)))
+						: 1.0f;
 				if (distFade <= 0.02f) {
 					continue;
 				}
 
 				int col;
-				if ("Accent".equalsIgnoreCase(mode)) {
+				if ("Rainbow".equalsIgnoreCase(mode)) {
+					col = FxGeometry.rainbow((float) ((timeSec * 0.25 * rbSpeed + item.bobOffs * 0.2) % 1.0));
+				} else if ("Accent".equalsIgnoreCase(mode)) {
 					col = accentCol;
 				} else if ("Custom".equalsIgnoreCase(mode)) {
 					col = customCol;
@@ -110,24 +131,29 @@ public class ItemGlow extends Module {
 				float iy = (float) (pos.y - cam.y + 0.03);
 				float iz = (float) (pos.z - cam.z);
 
-				float pulse = 0.90f + 0.14f * Mth.sin((float) (timeSec * 3.2 + item.bobOffs * 3.0));
+				float pulse = pSpeed > 0f
+						? (0.90f + 0.14f * Mth.sin((float) (timeSec * 3.2 * pSpeed + item.bobOffs * 3.0)))
+						: 1.0f;
 				float rOuter = baseRadius * pulse;
 				float rInner = rOuter * 0.42f;
 				float a = alpha * distFade;
 
-				// Soft glowing outer halo ring
-				FxGeometry.ring(pose, buf, ix, iy, iz, rInner, rOuter, 20,
-						WorldGeometry.withAlpha(brightCol, a * 0.78f),
-						WorldGeometry.withAlpha(col, 0.0f));
-				// Crisp bright inner core disc
-				FxGeometry.ring(pose, buf, ix, iy + 0.004f, iz, 0.02f, rInner * 0.95f, 16,
-						WorldGeometry.withAlpha(brightCol, a * 0.42f),
-						WorldGeometry.withAlpha(col, a * 0.65f));
+				if (drawRing) {
+					// Soft glowing outer halo ring
+					FxGeometry.ring(pose, buf, ix, iy, iz, rInner, rOuter, 20,
+							WorldGeometry.withAlpha(brightCol, a * 0.78f),
+							WorldGeometry.withAlpha(col, 0.0f));
+					// Crisp bright inner core disc
+					FxGeometry.ring(pose, buf, ix, iy + 0.004f, iz, 0.02f, rInner * 0.95f, 16,
+							WorldGeometry.withAlpha(brightCol, a * 0.42f),
+							WorldGeometry.withAlpha(col, a * 0.65f));
+				}
 
 				// Subtle tapered vertical light pillar
-				if (pillarH > 0.05f) {
-					float rarityBoost = stack.getRarity() == Rarity.EPIC ? 1.35f
-							: stack.getRarity() == Rarity.RARE ? 1.18f : 1.0f;
+				if (drawPillar && pillarH > 0.05f) {
+					float rarityBoost = boostRarity
+							? (stack.getRarity() == Rarity.EPIC ? 1.35f : stack.getRarity() == Rarity.RARE ? 1.18f : 1.0f)
+							: 1.0f;
 					float pH = pillarH * rarityBoost;
 					float pRad = baseRadius * 0.26f;
 					FxGeometry.verticalCylinder(pose, buf, ix, iy, iz, pRad, pRad * 0.35f, pH, 12,
