@@ -96,7 +96,7 @@ public class HitColor extends Module {
 			return;
 		}
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.gameRenderer == null) {
+		if (mc == null || mc.gameRenderer == null) {
 			return;
 		}
 		OverlayTexture overlay = mc.gameRenderer.overlayTexture();

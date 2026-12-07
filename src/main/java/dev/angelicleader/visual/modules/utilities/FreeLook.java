@@ -49,14 +49,14 @@ public class FreeLook extends Module {
 	/** Called once per frame from the camera; starts/stops free look on key changes. */
 	public boolean update() {
 		Minecraft mc = Minecraft.getInstance();
-		boolean keyDown = isEnabled() && mc.player != null && mc.gui.screen() == null && key.isBound() && InputConstants.isKeyDown(key.key());
+		boolean keyDown = isEnabled() && mc != null && mc.player != null && mc.gui.screen() == null && key.isBound() && InputConstants.isKeyDown(key.key());
 		boolean held;
 		if (activation.is("Toggle")) {
 			if (keyDown && !wasKeyDown) {
 				toggled = !toggled;
 			}
 			wasKeyDown = keyDown;
-			held = isEnabled() && mc.player != null && toggled;
+			held = isEnabled() && mc != null && mc.player != null && toggled;
 		} else {
 			toggled = false;
 			wasKeyDown = false;

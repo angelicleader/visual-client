@@ -353,7 +353,7 @@ public class HudEditorScreen extends Screen implements SettingsPanel.Host {
 	}
 
 	/** Returns {new position, guide line or -1}. Tries the start, centre and end of the widget against each target. */
-	static float[] snap(float pos, float size, float[] targets) {
+	public static float[] snap(float pos, float size, float[] targets) {
 		float best = SNAP + 1;
 		float result = pos;
 		float guide = -1;

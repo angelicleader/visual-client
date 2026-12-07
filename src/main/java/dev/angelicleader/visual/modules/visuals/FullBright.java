@@ -69,7 +69,7 @@ public class FullBright extends Module {
 		Minecraft mc = Minecraft.getInstance();
 		int localLight = 0;
 		boolean underwater = false;
-		if (mc.player != null && mc.level != null) {
+		if (mc != null && mc.player != null && mc.level != null) {
 			localLight = mc.level.getMaxLocalRawBrightness(mc.player.blockPosition());
 			underwater = mc.player.isUnderWater();
 		}
@@ -92,7 +92,7 @@ public class FullBright extends Module {
 			float boosted = 1.0f + (gammaBoost.floatValue() - 1.0f) * currentFactor;
 			state.brightness = Math.max(state.brightness, boosted);
 		} else {
-			state.brightness = Math.max(state.brightness, currentFactor);
+			state.brightness = Math.max(state.brightness, 1.0f);
 		}
 		if (removeDarkness.isEnabled()) {
 			state.darknessEffectScale = 0f;
