@@ -43,6 +43,16 @@ public final class VcPipelines {
 					.withVertexBinding(0, ROUNDED_RECT_FORMAT)
 					.build());
 
+	/** Liquid Glass rounded rect (Sampler0 = HUD blur texture, analytic bevel refraction + Fresnel specular rim). */
+	public static final RenderPipeline LIQUID_GLASS = RenderPipelines.register(
+			RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+					.withLocation(VisualClient.id("pipeline/liquid_glass"))
+					.withVertexShader(VisualClient.id("core/liquid_glass"))
+					.withFragmentShader(VisualClient.id("core/liquid_glass"))
+					.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
+					.withVertexBinding(0, ROUNDED_RECT_FORMAT)
+					.build());
+
 	/** Dual-Kawase down / up sampling passes (fullscreen triangle, InSampler = previous level). */
 	public static final RenderPipeline KAWASE_DOWN = fullscreen("kawase_down");
 	public static final RenderPipeline KAWASE_UP = fullscreen("kawase_up");
