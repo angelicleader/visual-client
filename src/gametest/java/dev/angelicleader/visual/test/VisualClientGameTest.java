@@ -209,7 +209,9 @@ public class VisualClientGameTest implements FabricClientGameTest {
 			clickGui(ctx, boolRow[0] + boolRow[2] - 8f, boolRow[1] + boolRow[3] / 2f, InputConstants.MOUSE_BUTTON_LEFT);
 			boolean nodesMid = ctx.computeOnClient(mc -> VisualClient.get().modules().get(Breadcrumbs.class).showNodes.isEnabled());
 			check(nodesMid != nodesBefore, "Clicking checkbox in SettingsPanel did not toggle BoolSetting");
-			clickGui(ctx, boolRow[0] + boolRow[2] - 8f, boolRow[1] + boolRow[3] / 2f, InputConstants.MOUSE_BUTTON_LEFT);
+			float[] boolRowAfter = ctx.computeOnClient(mc -> ((ClickGuiScreen) mc.gui.screen()).settingRowBoundsGui("Diamond Nodes"));
+			check(boolRowAfter != null, "Breadcrumbs Diamond Nodes row bounds missing after toggle");
+			clickGui(ctx, boolRowAfter[0] + boolRowAfter[2] - 8f, boolRowAfter[1] + boolRowAfter[3] / 2f, InputConstants.MOUSE_BUTTON_LEFT);
 			check(ctx.computeOnClient(mc -> VisualClient.get().modules().get(Breadcrumbs.class).showNodes.isEnabled()) == nodesBefore,
 					"Clicking checkbox a second time did not restore BoolSetting");
 
@@ -238,7 +240,10 @@ public class VisualClientGameTest implements FabricClientGameTest {
 			clickGui(ctx, modeRow[0] + modeRow[2] / 2f, modeRow[1] + modeRow[3] * 0.65f, InputConstants.MOUSE_BUTTON_LEFT);
 			String mode1 = ctx.computeOnClient(mc -> VisualClient.get().modules().get(Atmosphere.class).weather.get());
 			check(!mode1.equals(mode0), "Left-clicking ModeSetting did not advance mode");
-			clickGui(ctx, modeRow[0] + modeRow[2] / 2f, modeRow[1] + modeRow[3] * 0.65f, InputConstants.MOUSE_BUTTON_RIGHT);
+			// Re-query row bounds because toggling Weather reveals conditional settings (Intensity, Force Dry Biomes)
+			float[] modeRowAfter = ctx.computeOnClient(mc -> ((ClickGuiScreen) mc.gui.screen()).settingRowBoundsGui("Weather"));
+			check(modeRowAfter != null, "Atmosphere Weather row bounds missing after mode cycle");
+			clickGui(ctx, modeRowAfter[0] + modeRowAfter[2] / 2f, modeRowAfter[1] + modeRowAfter[3] * 0.65f, InputConstants.MOUSE_BUTTON_RIGHT);
 			String mode2 = ctx.computeOnClient(mc -> VisualClient.get().modules().get(Atmosphere.class).weather.get());
 			check(mode2.equals(mode0), "Right-clicking ModeSetting did not cycle backward to " + mode0 + ", got " + mode2);
 			ctx.getInput().pressKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_ESCAPE));
